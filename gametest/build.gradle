@@ -1,0 +1,50 @@
+plugins { id 'net.fabricmc.fabric-loom' }
+
+description = '轻功整合 GameTest：真实身体、真实效果、真实墙，服务端核对与体力结算。'
+def gametestRunDirectory = providers.gradleProperty('gametestRunDir').getOrElse('build/gametest')
+
+repositories {
+    // 完整装配里 Threatening 嵌套的寻路核心不参与源码组合，按文件取。
+    flatDir { dirs kizunaWorkspace.artifact('pathfinding', 'core', false).parentFile }
+}
+
+dependencies {
+    minecraft libs.minecraft
+    implementation libs.fabric.loader
+    implementation libs.fabric.api
+    implementation project(':fabric')
+    // 登录假玩家夹具来自功法库的 testFixtures。
+    implementation testFixtures('dev.kizuna.meridian.technique:fabric')
+    compileOnly('dev.kizuna.meridian.human:server') { transitive = false }
+    compileOnly 'local.meridian:server'
+    compileOnly libs.protobuf.java
+    compileOnly libs.tomlj
+    compileOnly 'dev.kizuna:kizuna-players-animation'
+}
+
+loom {
+    mods {
+        meridian_qinggong_test { sourceSet sourceSets.main }
+    }
+    runs {
+        gametest {
+            server()
+            name '轻功 GameTest'
+            runDir gametestRunDirectory
+            vmArg '-Dfabric-api.gametest'
+            vmArg '-Dfabric-api.gametest.report-file=build/gametest-results.xml'
+            if (providers.gradleProperty('gametestFilter').isPresent()) {
+                vmArg "-Dfabric-api.gametest.filter=${providers.gradleProperty('gametestFilter').get()}"
+            }
+        }
+    }
+}
+
+tasks.named('runGametest') {
+    doFirst {
+        // 每局从空目录新建世界，免得上一局的玩家和实体残留。
+        file("${gametestRunDirectory}/world").deleteDir()
+    }
+}
+
+apply from: new File(kizunaWorkspace.directory('framework'), 'scripts/full-assembly.gradle')

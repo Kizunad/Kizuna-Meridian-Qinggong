@@ -1,0 +1,32 @@
+plugins {
+    id 'base'
+    alias(libs.plugins.fabric.loom) apply false
+}
+
+allprojects {
+    group = 'dev.kizuna.meridian.qinggong'
+    version = '0.1.0'
+}
+
+subprojects {
+    apply plugin: 'java-library'
+    repositories { mavenCentral() }
+    java {
+        toolchain { languageVersion = JavaLanguageVersion.of(libs.versions.java.get()) }
+    }
+    base.archivesName = "${rootProject.name}-${project.name}"
+    tasks.withType(JavaCompile).configureEach {
+        options.release = libs.versions.java.get().toInteger()
+        options.encoding = 'UTF-8'
+    }
+    tasks.withType(Jar).configureEach {
+        from(rootProject.files('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md'))
+    }
+}
+
+tasks.named('assemble') { dependsOn ':fabric:assemble' }
+// 本仓的单测都在 GameTest 里（要真服务端和真身体），根上的 test 只保证各子工程能编译。
+tasks.register('test') {
+    group = 'verification'
+    dependsOn ':fabric:classes', ':gametest:classes', ':clienttest:classes'
+}

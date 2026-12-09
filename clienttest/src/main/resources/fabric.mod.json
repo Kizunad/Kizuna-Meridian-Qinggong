@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "meridian_qinggong_clienttest",
+  "version": "1.0.0",
+  "name": "轻功客户端连拍",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["dev.kizuna.meridian.qinggong.clienttest.QinggongWallClientTest"]
+  },
+  "depends": {"fabric-api": "*", "meridian_qinggong": "*", "meridian_human_host": "*"}
+}

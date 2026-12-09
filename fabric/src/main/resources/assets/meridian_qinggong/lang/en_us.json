@@ -1,0 +1,7 @@
+{
+  "effect.meridian_qinggong.qinggong": "Qinggong",
+  "effect.meridian_qinggong.qinggong.description": "Press the Qinggong key to cling to a wall, climb it and kick off it. Costs stamina only.",
+  "key.category.meridian_qinggong.general": "Qinggong",
+  "key.meridian_qinggong.climb": "Wall Climb (hold)",
+  "message.meridian_qinggong.tired": "Too winded to hold on."
+}

@@ -1,0 +1,26 @@
+plugins { id 'net.fabricmc.fabric-loom' }
+
+description = '轻功：轻功状态效果、按键触发的爬墙与蹬墙一跳，体力走 Human 的可信做功。'
+
+dependencies {
+    // 26.x 不混淆：直接用官方名编译，没有映射，模组依赖也不经重映射。
+    minecraft libs.minecraft
+    implementation libs.fabric.loader
+    implementation libs.fabric.api
+    // 身体读写走 Framework 的宿主协议，体力换算用 Human 的 HumanStamina；运行时由完整装配装入。
+    compileOnly 'local.meridian:server'
+    compileOnly('dev.kizuna.meridian.human:server') { transitive = false }
+    compileOnly 'dev.kizuna.meridian.human:shared'
+    compileOnly libs.protobuf.java
+    compileOnly libs.tomlj
+    compileOnly 'dev.kizuna:kizuna-players-animation'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    def preserveJsonEscapes = true
+    inputs.property 'preserveJsonEscapes', preserveJsonEscapes
+    filesMatching('fabric.mod.json') {
+        expand([version: project.version]) { escapeBackslash = preserveJsonEscapes }
+    }
+}
