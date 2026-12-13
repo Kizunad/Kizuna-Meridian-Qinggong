@@ -1,7 +1,7 @@
 {
   "effect.meridian_qinggong.qinggong": "轻功",
-  "effect.meridian_qinggong.qinggong.description": "按下轻功键可贴墙攀爬、蹬墙一跳，只耗体力。",
+  "effect.meridian_qinggong.qinggong.description": "按住轻功键可贴墙攀爬、短暂悬停或蹬墙跳开。只耗体力，不耗真元，体力耗尽则无法施展。",
   "key.category.meridian_qinggong.general": "轻功",
   "key.meridian_qinggong.climb": "贴墙攀爬（按住）",
-  "message.meridian_qinggong.tired": "气力不济，攀不住了。"
+  "message.meridian_qinggong.tired": "体力耗尽，攀不住了。"
 }

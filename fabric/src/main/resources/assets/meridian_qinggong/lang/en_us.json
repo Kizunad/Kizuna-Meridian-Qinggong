@@ -1,7 +1,7 @@
 {
   "effect.meridian_qinggong.qinggong": "Qinggong",
-  "effect.meridian_qinggong.qinggong.description": "Press the Qinggong key to cling to a wall, climb it and kick off it. Costs stamina only.",
+  "effect.meridian_qinggong.qinggong.description": "Hold the Qinggong key to climb walls, hang briefly, or kick off them. Costs stamina only, no true qi; you cannot do it once your stamina runs out.",
   "key.category.meridian_qinggong.general": "Qinggong",
   "key.meridian_qinggong.climb": "Wall Climb (hold)",
-  "message.meridian_qinggong.tired": "Too winded to hold on."
+  "message.meridian_qinggong.tired": "Out of stamina; you cannot hold on."
 }
