@@ -11,8 +11,8 @@ import net.minecraft.world.effect.MobEffectCategory;
 public final class QinggongEffects {
     public static final String NAMESPACE = "meridian_qinggong";
     public static final Identifier QINGGONG_ID = Identifier.fromNamespaceAndPath(NAMESPACE, "qinggong");
-    /** 青白色，和图标同色系。 */
-    private static final int COLOR = 0x9FD8CF;
+    /** 月白色，和原版各药水（尤其水下呼吸）分得开；轻身散的瓶色与服药粒子也取这里。 */
+    private static final int COLOR = 0xABCFE0;
 
     private static Holder<MobEffect> qinggong;
 
