@@ -16,6 +16,8 @@ dependencies {
     compileOnly libs.protobuf.java
     compileOnly libs.tomlj
     compileOnly('dev.kizuna.meridian.human:server') { transitive = false }
+    // 功法谱截图要切新旧两版界面。
+    compileOnly 'dev.kizuna.inventoryui:kizuna-inventory-ui-framework'
 }
 
 apply from: new File(kizunaWorkspace.directory('framework'), 'scripts/full-assembly.gradle')
@@ -31,7 +33,7 @@ loom {
             runDir providers.gradleProperty('clienttestRunDir').getOrElse('build/clienttest')
             vmArg '-Dfabric.client.gametest'
             vmArg '-Dfabric.client.gametest.modid=meridian_qinggong_clienttest'
-            // -PclienttestScene=wall、arts 或 aerial 只拍那一段；不写拍全部。
+            // -PclienttestScene=wall、arts、aerial 或 codex 只拍那一段；不写拍全部。
             vmArg "-Dmeridian.qinggong.clienttest.scene=${providers.gradleProperty('clienttestScene').getOrElse('all')}"
             programArgs '--width', '960', '--height', '720'
             // 离线玩家名决定原版默认皮肤：Player991 是 classic 宽臂。

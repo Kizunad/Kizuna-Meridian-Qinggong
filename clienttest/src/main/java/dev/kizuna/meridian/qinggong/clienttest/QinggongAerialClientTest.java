@@ -236,7 +236,7 @@ public final class QinggongAerialClientTest implements FabricClientGameTest {
             trace.append(filmTrace(context, tag + "_run", 1));
             highest = Math.max(highest, playerY(context) - origin.getY());
         }
-        check(QinggongWallRun.clientRunning(), "沿墙没跑够就停了（服务端记的原因 " + QinggongWallRun.lastEnd()
+        check(QinggongWallRun.clientRunning(), "沿墙没跑够就停了（服务端记的原因 " + WallRunEnds.last()
                 + "）；逐刻 y/vy/地/跑/墙：" + trace);
         check(playerX(context) - startX > MINIMUM_WALL_RUN, "沿墙没跑出去：" + startX + " → " + playerX(context));
         check(highest >= MINIMUM_WALL_HEIGHT, "走壁离地不到一人高：最高 " + highest + " 格；逐刻：" + trace);

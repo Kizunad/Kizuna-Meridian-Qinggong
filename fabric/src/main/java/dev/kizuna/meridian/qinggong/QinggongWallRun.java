@@ -48,8 +48,6 @@ public final class QinggongWallRun {
     private static final Map<UUID, Session> SERVER = new HashMap<>();
     private static final Map<UUID, Long> LAST_SPRINT = new HashMap<>();
 
-    /** 最近一次会话为什么结束（供测试和排查读）；还没结束过为空串。 */
-    private static volatile String lastEnd = "";
     private static volatile boolean clientRunning;
     private static volatile double clientSpeed;
     private static volatile double clientSink;
@@ -62,11 +60,6 @@ public final class QinggongWallRun {
     /** 服务端此刻是否在沿墙跑（供踏空排除、测试读）。 */
     public static boolean running(ServerPlayer player) {
         return SERVER.containsKey(player.getUUID());
-    }
-
-    /** 最近一次沿墙跑为什么结束：落地、入水、过高、墙断、到时、付不起、松键、蹬开之一。 */
-    public static String lastEnd() {
-        return lastEnd;
     }
 
     /** 试着起跑；成功就开会话、播动作、告诉本人客户端。失败不改任何状态。 */
@@ -103,7 +96,6 @@ public final class QinggongWallRun {
     public static void stop(ServerPlayer player) {
         Session session = SERVER.remove(player.getUUID());
         if (session != null) {
-            lastEnd = "松键@" + session.ticks;
             finish(player, session);
         }
     }
@@ -114,7 +106,6 @@ public final class QinggongWallRun {
         if (session == null) {
             return false;
         }
-        lastEnd = "蹬开@" + session.ticks;
         finish(player, session);
         if (QinggongStamina.pay(player, QinggongRules.KICK_RATIO) != QinggongStamina.Payment.PAID) {
             QinggongHints.tired(player);
@@ -145,7 +136,6 @@ public final class QinggongWallRun {
                 String end = advance(player, entry.getValue());
                 if (end != null) {
                     sessions.remove();
-                    lastEnd = end + "@" + entry.getValue().ticks;
                     finish(player, entry.getValue());
                 }
             }

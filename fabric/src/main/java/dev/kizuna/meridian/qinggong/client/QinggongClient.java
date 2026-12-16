@@ -6,6 +6,7 @@ import dev.kizuna.meridian.qinggong.QinggongEffects;
 import dev.kizuna.meridian.qinggong.QinggongFastClimb;
 import dev.kizuna.meridian.qinggong.QinggongGlide;
 import dev.kizuna.meridian.qinggong.QinggongPackets;
+import dev.kizuna.meridian.qinggong.QinggongRules;
 import dev.kizuna.meridian.qinggong.QinggongWall;
 import dev.kizuna.meridian.qinggong.QinggongWallRun;
 import dev.kizuna.meridian.qinggong.QinggongWaterRun;
@@ -53,6 +54,7 @@ public final class QinggongClient implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        QinggongCodex.register();
         ClientPlayNetworking.registerGlobalReceiver(QinggongPackets.ENDED,
                 (payload, context) -> QinggongClimb.clientRelease());
         ClientPlayNetworking.registerGlobalReceiver(QinggongPackets.SCALE,
@@ -150,9 +152,10 @@ public final class QinggongClient implements ClientModInitializer {
         }
     }
 
-    private void waterKey(boolean keyDown) {
+    private void waterKey(LocalPlayer player, boolean keyDown) {
         // 水上漂要按住轻功键：本机每 tick 记下，按下、松开的沿报给服务端，两端按同一个键判水面。
         QinggongWaterRun.clientKey(keyDown);
+        QinggongWaterRun.clientNearWall(QinggongWall.near(player, QinggongRules.WATER_WALL_CLEARANCE));
         if (keyDown != wasKeyDown) {
             send(keyDown ? QinggongPackets.Action.KEY_DOWN : QinggongPackets.Action.KEY_UP);
         }
@@ -171,6 +174,7 @@ public final class QinggongClient implements ClientModInitializer {
             QinggongClimb.clientRelease();
             QinggongWaterRun.clientAllow(null, false /* allowed */);
             QinggongWaterRun.clientKey(false /* held */);
+            QinggongWaterRun.clientNearWall(false /* near */);
             QinggongWallRun.clientStop();
             QinggongFastClimb.clientPermit(null, false /* permitted */);
             QinggongGlide.clientStop();
@@ -183,7 +187,7 @@ public final class QinggongClient implements ClientModInitializer {
         airStep(client, player);
         boolean jumping = client.options.keyJump.isDown();
         boolean keyDown = client.gui.screen() == null && climbKey.isDown();
-        waterKey(keyDown);
+        waterKey(player, keyDown);
         wallRun(player, keyDown, jumping && !wasJumping);
         glide(player, jumping);
         wasKeyDown = keyDown;

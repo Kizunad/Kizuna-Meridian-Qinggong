@@ -20,6 +20,7 @@ public final class QinggongFabric implements ModInitializer {
         QinggongArtConfig.load();
         QinggongEffects.register();
         QinggongPackets.register();
+        QinggongScrolls.register();
 
         // 收按键，交给 receive。
         ServerPlayNetworking.registerGlobalReceiver(QinggongPackets.INPUT,
@@ -31,8 +32,12 @@ public final class QinggongFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(QinggongWallRun::tick);
         ServerTickEvents.END_SERVER_TICK.register(QinggongFastClimb::tick);
         ServerTickEvents.END_SERVER_TICK.register(QinggongGlide::tick);
+        ServerTickEvents.END_SERVER_TICK.register(QinggongArtSync::tick);
         // 贴墙时 PA 播自己的攀墙剪辑，而不是梯子的 climb；旁观者都经 PA 的服务端调度看到。
         ClimbAnimationOverrides.register(player -> climbClip(player));
+        // 进服时把已学的几套告诉客户端，功法谱才画得出来。
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                QinggongArtSync.joined(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.getPlayer().getUUID()));
     }
 
@@ -93,5 +98,6 @@ public final class QinggongFabric implements ModInitializer {
         QinggongFastClimb.forget(player);
         QinggongGlide.forget(player);
         QinggongHints.forget(player);
+        QinggongArtSync.forget(player);
     }
 }

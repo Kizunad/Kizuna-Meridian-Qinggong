@@ -60,7 +60,7 @@ public final class QinggongArts {
         return realm.ordinal() >= Realm.TRUE_QI.ordinal() && learned(body).contains(art);
     }
 
-    /** 学会一套，写进身体；已经会了算成功。身体读不到或被别处同时改了返回假。 */
+    /** 学会一套，写进身体，并告诉本人客户端；已经会了算成功。身体读不到或被别处同时改了返回假。 */
     public static boolean learn(ServerPlayer player, QinggongArt art) {
         // 在原有已学集合上加一项，整份替换这一条进度。
         Optional<BodyMessages.BodySnapshot> body = QinggongStamina.read(player);
@@ -76,6 +76,10 @@ public final class QinggongArts {
             list.addValues(Value.newBuilder().setStringValue(known.id()));
         }
         BodyActivity activity = BodyActivity.newBuilder().putProgress(PROGRESS_ID, Any.pack(list.build())).build();
-        return QinggongStamina.commit(player, body.get(), activity);
+        if (!QinggongStamina.commit(player, body.get(), activity)) {
+            return false;
+        }
+        QinggongArtSync.send(player, arts, art.id());
+        return true;
     }
 }

@@ -7,7 +7,8 @@
   "entrypoints": {
     "fabric-client-gametest": ["dev.kizuna.meridian.qinggong.clienttest.QinggongWallClientTest",
       "dev.kizuna.meridian.qinggong.clienttest.QinggongArtsClientTest",
-      "dev.kizuna.meridian.qinggong.clienttest.QinggongAerialClientTest"]
+      "dev.kizuna.meridian.qinggong.clienttest.QinggongAerialClientTest",
+      "dev.kizuna.meridian.qinggong.clienttest.QinggongCodexClientTest"]
   },
   "mixins": ["meridian-qinggong-clienttest.mixins.json"],
   "depends": {"fabric-api": "*", "meridian_qinggong": "*", "meridian_human_host": "*"}

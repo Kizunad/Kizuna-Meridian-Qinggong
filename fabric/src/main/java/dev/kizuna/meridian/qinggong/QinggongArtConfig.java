@@ -15,8 +15,8 @@ import java.nio.file.Path;
 public record QinggongArtConfig(double airStepQi, double airStepStaminaRatio, double airStepVertical,
                                 double airStepForward, int airStepCooldownTicks,
                                 double waterRunQiPerSecond, double waterRunStaminaPerSecond,
-                                double waterRunSpeedBonus, double burdenBlockMultiplier, WallRun wallRun,
-                                FastClimb fastClimb, Glide glide) {
+                                double waterRunSpeedBonus, double waterRunHardLandingSpeed,
+                                double burdenBlockMultiplier, WallRun wallRun, FastClimb fastClimb, Glide glide) {
     static final String FILE = "meridian-qinggong-arts.toml";
     private static final String DEFAULT_TEXT = """
             # 真炁轻功。真元以「真元」计（基础功法一式约 8–15）；体力以体力总量的比例计；速度单位为格/tick。
@@ -30,6 +30,9 @@ public record QinggongArtConfig(double airStepQi, double airStepStaminaRatio, do
             water_run_qi_per_second = 2.0
             water_run_stamina_per_second = 0.01
             water_run_speed_bonus = 0.3
+            # 水上漂时从高处落到水面：照原版落水不摔，只有着水那一刻向下速度超过这个数（格/tick）才照落地算摔伤。
+            # 1.2 约等于从 13 格高处直落；滑翔着水本来就不摔。（待定文档 rev 489 的草案值。）
+            water_run_hard_landing_speed = 1.2
             # 负重：走跑做功倍率到这个数（负重附属的「重载」从 2 倍起）就做不出二段跳和水上漂；不到时费用乘这个倍率。
             burden_block_multiplier = 2.0
             # 飞檐走壁：沿墙跑每秒的真元、体力比例，沿墙速度基准（疾跑约 0.28），最大下沉速度，
@@ -105,6 +108,7 @@ public record QinggongArtConfig(double airStepQi, double airStepStaminaRatio, do
                 number(toml, "water_run_qi_per_second", base == null ? null : base.waterRunQiPerSecond),
                 number(toml, "water_run_stamina_per_second", base == null ? null : base.waterRunStaminaPerSecond),
                 number(toml, "water_run_speed_bonus", base == null ? null : base.waterRunSpeedBonus),
+                positive(toml, "water_run_hard_landing_speed", base == null ? null : base.waterRunHardLandingSpeed),
                 positive(toml, "burden_block_multiplier", base == null ? null : base.burdenBlockMultiplier),
                 wallRun(toml, base == null ? null : base.wallRun),
                 fastClimb(toml, base == null ? null : base.fastClimb),

@@ -23,3 +23,7 @@ kizunaWorkspace.includeSource('human', [
 kizunaWorkspace.includeSource('players-animation', ['': 'dev.kizuna:kizuna-players-animation'])
 // 真炁轻功的负重倍率读负重附属。
 kizunaWorkspace.includeSource('burden', [fabric: 'dev.kizuna.meridian.burden:fabric'])
+// 真炁轻功登记进功法谱（界面附属的外挂条目口子）。
+kizunaWorkspace.includeSource('ui', [client: 'dev.kizuna.meridian.ui:client'])
+// 客户端连拍切换新旧两版界面用界面框架。
+kizunaWorkspace.includeSource('inventory-ui', ['': 'dev.kizuna.inventoryui:kizuna-inventory-ui-framework'])

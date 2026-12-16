@@ -1,13 +1,14 @@
 package dev.kizuna.meridian.qinggong;
 
 import io.netty.buffer.ByteBuf;
+import java.util.List;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** 轻功的两种包：客户端报按键，服务端通知结束。服务端只信「按了什么」，能不能做由它自己核对。 */
+/** 轻功的包：客户端报按键；服务端通知结束、各套许可和已学的几套。服务端只信「按了什么」，能不能做由它自己核对。 */
 public final class QinggongPackets {
     public static final CustomPacketPayload.Type<Input> INPUT = new CustomPacketPayload.Type<>(
             Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "input"));
@@ -21,6 +22,8 @@ public final class QinggongPackets {
             Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "fast_climb"));
     public static final CustomPacketPayload.Type<Glide> GLIDE = new CustomPacketPayload.Type<>(
             Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "glide"));
+    public static final CustomPacketPayload.Type<Known> KNOWN = new CustomPacketPayload.Type<>(
+            Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "known"));
     public static final CustomPacketPayload.Type<Ended> ENDED = new CustomPacketPayload.Type<>(
             Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "ended"));
 
@@ -37,6 +40,7 @@ public final class QinggongPackets {
         PayloadTypeRegistry.clientboundPlay().register(WALL_RUN, WallRun.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FAST_CLIMB, FastClimb.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GLIDE, Glide.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(KNOWN, Known.CODEC);
     }
 
     /** 客户端按键动作。 */
@@ -114,6 +118,27 @@ public final class QinggongPackets {
         @Override
         public Type<Glide> type() {
             return GLIDE;
+        }
+    }
+
+    /**
+     * 服务端告知本人已学的几套（短 ID），供功法谱显示；进服时发一次，学会新的一套再发。
+     *
+     * @param fresh 这一次刚学会的那套的短 ID；只是同步时为空串
+     */
+    public record Known(List<String> arts, String fresh) implements CustomPacketPayload {
+        static final StreamCodec<ByteBuf, Known> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Known::arts,
+                ByteBufCodecs.STRING_UTF8, Known::fresh, Known::new);
+
+        public Known {
+            // 包里的列表外部改不了。
+            arts = List.copyOf(arts);
+        }
+
+        @Override
+        public Type<Known> type() {
+            return KNOWN;
         }
     }
 

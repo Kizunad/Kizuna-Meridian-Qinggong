@@ -16,6 +16,8 @@ dependencies {
     compileOnly 'dev.kizuna:kizuna-players-animation'
     compileOnly('dev.kizuna.meridian.burden:fabric') { transitive = false }
     compileOnly('dev.kizuna.meridian.human:fabric') { transitive = false }
+    // 功法谱的外挂条目口子在界面附属的客户端里。
+    compileOnly('dev.kizuna.meridian.ui:client') { transitive = false }
 }
 
 processResources {

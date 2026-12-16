@@ -6,6 +6,10 @@ public final class QinggongRules {
     public static final double WALL_PRESS_SPEED = 0.03;
     /** 判墙的探测距离（格）；要小于原版悬空检查的 0.0625 外扩加上贴墙压力，贴墙状态下总能探到。 */
     public static final double WALL_REACH = 0.1;
+    /** 水面上离墙多近（格）就让给爬墙：贴墙优先爬墙，离墙这么远以外才水上漂（orch 12-17）。 */
+    public static final double WATER_WALL_CLEARANCE = 0.5;
+    /** 探墙时从脚往上让开的高度（格），脚下的水面和同高的岸不算墙。 */
+    public static final double WATER_WALL_PROBE_LIFT = 0.5;
     /** 视线与墙面法线反向的夹角余弦下限，约 60°，要大致面朝墙。 */
     public static final double FACING_MINIMUM = 0.5;
     /** 付体力的间隔（tick）；每 4 tick 结一次，免得每 tick 读写身体。 */

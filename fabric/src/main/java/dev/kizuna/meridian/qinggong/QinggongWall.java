@@ -13,6 +13,17 @@ public final class QinggongWall {
         // 只有静态判断。
     }
 
+    /**
+     * 身边一定距离内有没有墙（不管朝向），水上漂让给爬墙时用。从脚往上让开一点，脚下的水面和同高的岸不算。
+     * 会读方块碰撞，别在碰撞计算里调用。
+     */
+    public static boolean near(LivingEntity entity, double clearance) {
+        AABB box = entity.getBoundingBox();
+        AABB probe = new AABB(box.minX - clearance, box.minY + QinggongRules.WATER_WALL_PROBE_LIFT,
+                box.minZ - clearance, box.maxX + clearance, box.maxY, box.maxZ + clearance);
+        return !entity.level().noBlockCollision(entity, probe);
+    }
+
     /** 返回墙所在的方向（从实体指向墙）。要贴着墙、并且大致面朝墙。 */
     public static Optional<Direction> find(LivingEntity entity) {
         // 视线只取水平分量；竖直看天看地不影响判墙。
