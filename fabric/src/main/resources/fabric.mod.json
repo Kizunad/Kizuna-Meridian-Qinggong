@@ -25,6 +25,7 @@
     "fabric-api": "*",
     "meridian_framework": "*",
     "meridian_human_host": "*",
-    "kizuna_players_animation": "*"
+    "kizuna_players_animation": "*",
+    "meridian_burden": "*"
   }
 }

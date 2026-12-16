@@ -43,6 +43,57 @@ public final class QinggongWall {
         return Optional.ofNullable(best);
     }
 
+    /**
+     * 飞檐走壁的墙：在身侧、和视线大致平行（视线与墙法线夹角余弦的绝对值低于 {@link QinggongRules#FACING_MINIMUM}），
+     * 正好和 {@link #find} 的「面朝墙」互斥，所以同一个键不会既爬又跑。两侧都有墙取更平行的那面。
+     */
+    public static Optional<Direction> side(LivingEntity entity) {
+        Optional<Vec3> forward = forward(entity);
+        if (forward.isEmpty()) {
+            return Optional.empty();
+        }
+        AABB box = entity.getBoundingBox();
+        Direction best = null;
+        double bestFacing = QinggongRules.FACING_MINIMUM;
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            // 挪出去有碰撞才是墙；取视线投影最小（最平行）的一面。
+            AABB probe = box.move(direction.getStepX() * QinggongRules.WALL_REACH, 0,
+                    direction.getStepZ() * QinggongRules.WALL_REACH);
+            double facing = Math.abs(forward.get().x * direction.getStepX() + forward.get().z * direction.getStepZ());
+            if (facing < bestFacing && !entity.level().noCollision(entity, probe)) {
+                bestFacing = facing;
+                best = direction;
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /** 沿墙跑的方向：水平视线去掉朝墙分量后的单位向量（墙面切向里和视线同向的那一边）。 */
+    public static Vec3 along(LivingEntity entity, Direction wall) {
+        Vec3 look = forward(entity).orElse(Vec3.ZERO);
+        Vec3 tangent = new Vec3(-wall.getStepZ(), 0, wall.getStepX());
+        if (tangent.dot(look) < 0) {
+            tangent = tangent.scale(-1);
+        }
+        return tangent;
+    }
+
+    /** 墙在右手边（右手方向 = 视线顺时针转 90°）；选左右两条剪辑用。 */
+    public static boolean onRight(LivingEntity entity, Direction wall) {
+        Vec3 look = forward(entity).orElse(Vec3.ZERO);
+        return -look.z * wall.getStepX() + look.x * wall.getStepZ() > 0;
+    }
+
+    private static Optional<Vec3> forward(LivingEntity entity) {
+        // 水平视线的单位向量；竖直看天看地时没有。
+        Vec3 look = entity.getLookAngle();
+        double horizontal = Math.hypot(look.x, look.z);
+        if (horizontal < 1.0E-4) {
+            return Optional.empty();
+        }
+        return Optional.of(new Vec3(look.x / horizontal, 0, look.z / horizontal));
+    }
+
     /** 蹬墙的速度：沿墙法线离开，再加竖直分量；水平与竖直各按身体素质缩放。 */
     public static Vec3 kickVelocity(Direction wall, QinggongFitness fitness) {
         // 离墙方向与墙的朝向相反。

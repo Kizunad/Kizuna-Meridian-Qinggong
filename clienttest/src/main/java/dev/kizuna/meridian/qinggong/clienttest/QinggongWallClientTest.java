@@ -66,6 +66,9 @@ public final class QinggongWallClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!ClientScenes.selected(ClientScenes.WALL)) {
+            return;
+        }
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
             int surface = world.getServer().computeOnServer(

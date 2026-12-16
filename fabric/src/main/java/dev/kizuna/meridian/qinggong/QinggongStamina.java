@@ -105,6 +105,36 @@ public final class QinggongStamina {
                 ratio(legStrength, legStrengthBase, config));
     }
 
+    /**
+     * 腿肌此刻相对基准的爆发、力量、耐力比值（夹进配置上下限），给真炁轻功用；读不到身体按 1 倍。
+     * 和 {@link #fitness} 同一套读法，只是三项都给。
+     */
+    public static QinggongLegs legs(ServerPlayer player) {
+        Optional<BodyMessages.BodySnapshot> message = read(player);
+        if (message.isEmpty()) {
+            return QinggongLegs.NEUTRAL;
+        }
+        BodySnapshot body = BodyProtobuf.fromMessage(message.get());
+        QinggongConfig config = QinggongConfig.get();
+        double[] base = new double[3];
+        double[] now = new double[3];
+        for (Anatomy.TissueDefinition tissue : body.structure().tissues()) {
+            // 只取腿肌：爆发、力量、耐力三项各自累加基准与当前。
+            if (tissue.tags().stream().noneMatch(tag -> tag.value().equals(config.legTag()))) {
+                continue;
+            }
+            Anatomy.TissueCapacity available = TissueCapabilities.available(body, tissue.id());
+            base[0] += tissue.capacity().burstWatts();
+            now[0] += available.burstWatts();
+            base[1] += tissue.capacity().strengthNewtons();
+            now[1] += available.strengthNewtons();
+            base[2] += tissue.capacity().enduranceJoules();
+            now[2] += available.enduranceJoules();
+        }
+        return new QinggongLegs(ratio(now[0], base[0], config), ratio(now[1], base[1], config),
+                ratio(now[2], base[2], config));
+    }
+
     private static double ratio(double available, double base, QinggongConfig config) {
         // 没有这类肌肉（基准为零）按 1 倍；有就取比值并夹进上下限。
         if (base <= 0) {
@@ -148,7 +178,7 @@ public final class QinggongStamina {
         return Payment.PAID;
     }
 
-    private static Optional<BodyMessages.BodySnapshot> read(ServerPlayer player) {
+    static Optional<BodyMessages.BodySnapshot> read(ServerPlayer player) {
         // 身体宿主是必装的；读不到只会是身体尚未建好或已暂停。
         String requestId = UUID.randomUUID().toString();
         byte[] payload = HealthHostProtobuf.encodeRequest(HealthHostRequest.newBuilder()
@@ -166,7 +196,7 @@ public final class QinggongStamina {
         return Optional.empty();
     }
 
-    private static boolean commit(ServerPlayer player, BodyMessages.BodySnapshot body, BodyActivity activity) {
+    static boolean commit(ServerPlayer player, BodyMessages.BodySnapshot body, BodyActivity activity) {
         // 调用身份和身体修订号一起交给活动宿主。
         BodyCommand command = BodyCommand.newBuilder()
                 .setBodyId(body.getId())
@@ -200,7 +230,8 @@ public final class QinggongStamina {
     }
 
     private static List<BodyHealthHost> healthHosts() {
-        List<BodyHealthHost> hosts = FabricLoader.getInstance().getEntrypoints("meridian_health_host", BodyHealthHost.class);
+        List<BodyHealthHost> hosts = FabricLoader.getInstance()
+                .getEntrypoints("meridian_health_host", BodyHealthHost.class);
         if (hosts.isEmpty()) {
             throw new IllegalStateException("轻功缺少必需的健康宿主");
         }
@@ -208,7 +239,8 @@ public final class QinggongStamina {
     }
 
     private static List<BodyActivityHost> activityHosts() {
-        List<BodyActivityHost> hosts = FabricLoader.getInstance().getEntrypoints("meridian_activity_host", BodyActivityHost.class);
+        List<BodyActivityHost> hosts = FabricLoader.getInstance()
+                .getEntrypoints("meridian_activity_host", BodyActivityHost.class);
         if (hosts.isEmpty()) {
             throw new IllegalStateException("轻功缺少必需的活动宿主");
         }

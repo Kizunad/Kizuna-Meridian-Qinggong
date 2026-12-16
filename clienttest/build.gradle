@@ -1,6 +1,6 @@
 plugins { id 'net.fabricmc.fabric-loom' }
 
-description = '轻功的真实客户端连拍：玩家按住轻功键爬墙、松开挂墙、按跳跃蹬墙；玩家视角与旁人视角各拍一段。'
+description = '轻功的真实客户端连拍：爬墙、挂墙、蹬墙（玩家与旁人视角），踏空二段跳、水上漂（身后与身前视角）。'
 
 dependencies {
     minecraft libs.minecraft
@@ -31,6 +31,8 @@ loom {
             runDir providers.gradleProperty('clienttestRunDir').getOrElse('build/clienttest')
             vmArg '-Dfabric.client.gametest'
             vmArg '-Dfabric.client.gametest.modid=meridian_qinggong_clienttest'
+            // -PclienttestScene=wall、arts 或 aerial 只拍那一段；不写拍全部。
+            vmArg "-Dmeridian.qinggong.clienttest.scene=${providers.gradleProperty('clienttestScene').getOrElse('all')}"
             programArgs '--width', '960', '--height', '720'
             // 离线玩家名决定原版默认皮肤：Player991 是 classic 宽臂。
             programArgs '--username', providers.gradleProperty('clienttestUsername').getOrElse('Player991')

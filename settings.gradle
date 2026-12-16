@@ -21,3 +21,5 @@ kizunaWorkspace.includeSource('human', [
         client: 'dev.kizuna.meridian.human:client'
 ])
 kizunaWorkspace.includeSource('players-animation', ['': 'dev.kizuna:kizuna-players-animation'])
+// 真炁轻功的负重倍率读负重附属。
+kizunaWorkspace.includeSource('burden', [fabric: 'dev.kizuna.meridian.burden:fabric'])

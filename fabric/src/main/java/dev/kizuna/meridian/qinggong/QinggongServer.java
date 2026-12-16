@@ -32,6 +32,8 @@ public final class QinggongServer {
         /** 还没结算的体力比例，攒够一个间隔再付。 */
         double owedRatio;
         int ticksSincePayment;
+        /** 上次结算以来按住上爬的 tick 数，快速爬墙按它扣真元。 */
+        int climbTicks;
 
         Session(LivingEntity entity, QinggongBody body, Direction wall) {
             this.entity = entity;
@@ -41,6 +43,7 @@ public final class QinggongServer {
         }
     }
 
+    private static final double TICKS_PER_SECOND = 20.0;
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static final Map<UUID, Long> LAST_KICK = new HashMap<>();
     private static final Map<UUID, Long> LAST_TIRED_HINT = new HashMap<>();
@@ -59,8 +62,8 @@ public final class QinggongServer {
      * 失败时不改任何状态。
      */
     public static boolean climb(LivingEntity entity, QinggongBody body) {
-        // 先看效果。没有效果什么也不做，也不提示。
-        if (!entity.hasEffect(QinggongEffects.qinggong())) {
+        // 先看效果（或快速爬墙的许可）。都没有什么也不做，也不提示。
+        if (!QinggongFastClimb.permitted(entity)) {
             return false;
         }
 
@@ -106,7 +109,7 @@ public final class QinggongServer {
     public static boolean kick(LivingEntity entity, QinggongBody body, long gameTime) {
         // 只有贴着墙才能蹬，效果也要还在。
         Session session = SESSIONS.get(entity.getUUID());
-        if (session == null || !entity.hasEffect(QinggongEffects.qinggong())) {
+        if (session == null || !QinggongFastClimb.permitted(entity)) {
             return false;
         }
 
@@ -167,9 +170,9 @@ public final class QinggongServer {
                 continue;
             }
 
-            // 效果没了、墙没了，就此结束；墙没了通常是爬到了墙头。
+            // 效果和快速爬墙许可都没了、墙没了，就此结束；墙没了通常是爬到了墙头。
             Optional<Direction> wall = QinggongWall.find(entity);
-            if (!entity.hasEffect(QinggongEffects.qinggong()) || wall.isEmpty()) {
+            if (!QinggongFastClimb.permitted(entity) || wall.isEmpty()) {
                 sessions.remove();
                 QinggongClimb.serverRelease(entity.getUUID());
                 notifyEnded(entity, false);
@@ -189,15 +192,17 @@ public final class QinggongServer {
                 }
             }
 
-            // 体力：按住与挂墙各有一档，攒够间隔再结一笔，付不起就掉下来。
+            // 体力：按住与挂墙各有一档（快速爬墙打折），攒够间隔再结一笔，付不起就掉下来。
             double ratioPerSecond = QinggongRules.HANG_RATIO_PER_SECOND;
             if (session.holding) {
-                ratioPerSecond = QinggongRules.CLIMB_RATIO_PER_SECOND;
+                ratioPerSecond = QinggongRules.CLIMB_RATIO_PER_SECOND * QinggongFastClimb.staminaFactor(entity);
+                session.climbTicks++;
             }
             session.owedRatio += ratioPerSecond / 20.0;
             session.ticksSincePayment++;
             if (session.ticksSincePayment >= QinggongRules.PAY_INTERVAL_TICKS) {
                 QinggongStamina.Payment payment = session.body.pay(session.owedRatio);
+                chargeFastClimb(entity, session);
                 session.owedRatio = 0;
                 session.ticksSincePayment = 0;
                 session.fitness = session.body.fitness();
@@ -215,7 +220,8 @@ public final class QinggongServer {
             if (!(entity instanceof ServerPlayer)) {
                 double climb = 0;
                 if (session.holding) {
-                    climb = QinggongConfig.get().climbSpeed() * session.fitness.climb();
+                    climb = QinggongConfig.get().climbSpeed() * session.fitness.climb()
+                            * QinggongFastClimb.speedFactor(entity);
                 }
                 entity.setDeltaMovement(session.wall.getStepX() * QinggongRules.WALL_PRESS_SPEED, climb,
                         session.wall.getStepZ() * QinggongRules.WALL_PRESS_SPEED);
@@ -231,10 +237,19 @@ public final class QinggongServer {
         return (int) Math.round(QinggongConfig.get().hangTicks() * session.fitness.hang());
     }
 
+    private static void chargeFastClimb(LivingEntity entity, Session session) {
+        // 快速爬墙：这一段按住上爬的时间扣真元；付不起收回许可，下一 tick 由效果检查决定退回基础还是掉下。
+        if (entity instanceof ServerPlayer player && QinggongFastClimb.active(player) && session.climbTicks > 0) {
+            QinggongFastClimb.charge(player, session.climbTicks / TICKS_PER_SECOND);
+        }
+        session.climbTicks = 0;
+    }
+
     private static void sendScale(LivingEntity entity, Session session) {
-        // 只有玩家有客户端；爬速倍数随结算刷新。
+        // 只有玩家有客户端；爬速倍数（素质 × 快速爬墙）随结算刷新。
         if (entity instanceof ServerPlayer player && ServerPlayNetworking.canSend(player, QinggongPackets.SCALE)) {
-            ServerPlayNetworking.send(player, new QinggongPackets.Scale(session.fitness.climb()));
+            double scale = session.fitness.climb() * QinggongFastClimb.speedFactor(player);
+            ServerPlayNetworking.send(player, new QinggongPackets.Scale(scale));
         }
     }
 

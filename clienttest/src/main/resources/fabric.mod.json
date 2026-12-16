@@ -5,7 +5,10 @@
   "name": "轻功客户端连拍",
   "environment": "client",
   "entrypoints": {
-    "fabric-client-gametest": ["dev.kizuna.meridian.qinggong.clienttest.QinggongWallClientTest"]
+    "fabric-client-gametest": ["dev.kizuna.meridian.qinggong.clienttest.QinggongWallClientTest",
+      "dev.kizuna.meridian.qinggong.clienttest.QinggongArtsClientTest",
+      "dev.kizuna.meridian.qinggong.clienttest.QinggongAerialClientTest"]
   },
+  "mixins": ["meridian-qinggong-clienttest.mixins.json"],
   "depends": {"fabric-api": "*", "meridian_qinggong": "*", "meridian_human_host": "*"}
 }
