@@ -1,0 +1,12 @@
+description = '只在客户端加载的嵌套模组：替轻功声明对界面附属的硬依赖，专用服务端不装界面附属也能起。'
+
+// 只有 fabric.mod.json，没有类；功法谱登记仍在 fabric 模组的客户端入口里，由 Fabric 按 environment 只在客户端调用。
+tasks.named('processResources') {
+    inputs.property 'version', project.version
+    // 和 fabric/build.gradle 一样保留 JSON 转义：description 里的 \n 不能被展开成裸换行。
+    def preserveJsonEscapes = true
+    inputs.property 'preserveJsonEscapes', preserveJsonEscapes
+    filesMatching('fabric.mod.json') {
+        expand([version: project.version]) { escapeBackslash = preserveJsonEscapes }
+    }
+}

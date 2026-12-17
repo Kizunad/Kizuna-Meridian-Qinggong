@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "meridian_qinggong_client",
+  "version": "${version}",
+  "name": "Kizuna's Meridian Qinggong - Client",
+  "description": "Client-side companion of Meridian Qinggong; requires the meridian interface mod on the client.\n轻功模组的客户端配套，要求客户端装经脉界面模组。",
+  "authors": [
+    "Kizunad"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Kizunad/Kizuna-Meridian-Qinggong",
+    "sources": "https://github.com/Kizunad/Kizuna-Meridian-Qinggong",
+    "issues": "https://github.com/Kizunad/Kizuna-Meridian-Qinggong/issues"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "icon": "assets/meridian_qinggong_client/icon.png",
+  "environment": "client",
+  "custom": {
+    "modmenu": {
+      "badges": [
+        "library"
+      ],
+      "parent": "meridian_qinggong"
+    }
+  },
+  "depends": {
+    "meridian_qinggong": "*",
+    "meridian_ui": "*"
+  }
+}

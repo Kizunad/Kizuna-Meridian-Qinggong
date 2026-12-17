@@ -26,7 +26,6 @@
     "meridian_framework": "*",
     "meridian_human_host": "*",
     "kizuna_players_animation": "*",
-    "meridian_burden": "*",
-    "meridian_ui": "*"
+    "meridian_burden": "*"
   }
 }

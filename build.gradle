@@ -24,9 +24,9 @@ subprojects {
     }
 }
 
-tasks.named('assemble') { dependsOn ':fabric:assemble' }
+tasks.named('assemble') { dependsOn ':fabric:assemble', ':client:assemble' }
 // 本仓的单测都在 GameTest 里（要真服务端和真身体），根上的 test 只保证各子工程能编译。
 tasks.register('test') {
     group = 'verification'
-    dependsOn ':fabric:classes', ':gametest:classes', ':clienttest:classes'
+    dependsOn ':fabric:classes', ':client:classes', ':gametest:classes', ':clienttest:classes'
 }
