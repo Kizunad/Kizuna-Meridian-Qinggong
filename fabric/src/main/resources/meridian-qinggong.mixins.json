@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.kizuna.meridian.qinggong.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["ClimbMixin", "LootTablePackMixin", "WaterLandingMixin", "WaterSurfaceMixin"],
+  "mixins": ["ClimbMixin", "WaterLandingMixin", "WaterSurfaceMixin"],
   "injectors": {"defaultRequire": 1}
 }

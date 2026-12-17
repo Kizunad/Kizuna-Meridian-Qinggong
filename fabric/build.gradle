@@ -9,6 +9,8 @@ dependencies {
     implementation libs.fabric.api
     // 身体读写走 Framework 的宿主协议，体力换算用 Human 的 HumanStamina；运行时由完整装配装入。
     compileOnly 'local.meridian:server'
+    // 往原版战利品表加卷轴前判原版用 Framework 的 VanillaLootTables（meridian_framework 模组），组合时替换为源码工程。
+    compileOnly('dev.kizuna.meridian:fabric') { transitive = false }
     compileOnly('dev.kizuna.meridian.human:server') { transitive = false }
     compileOnly 'dev.kizuna.meridian.human:shared'
     compileOnly libs.protobuf.java

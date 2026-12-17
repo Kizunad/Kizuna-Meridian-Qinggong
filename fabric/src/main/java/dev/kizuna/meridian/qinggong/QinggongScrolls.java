@@ -1,12 +1,11 @@
 package dev.kizuna.meridian.qinggong;
 
+import dev.kizuna.meridian.fabric.loot.VanillaLootTables;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
-import net.fabricmc.fabric.api.loot.v3.LootTableSource;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTab;
@@ -17,7 +16,6 @@ import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
 
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,8 +38,6 @@ public final class QinggongScrolls {
             QinggongArt.FAST_CLIMB, chests("abandoned_mineshaft", "simple_dungeon", "ancient_city"),
             QinggongArt.GLIDE, chests("igloo_chest", "ruined_portal", "jungle_temple")));
     private static final Map<QinggongArt, Item> ITEMS = new EnumMap<>(QinggongArt.class);
-    /** 本次加载里胜出资源来自原版实验包的战利品表。扫描目录和 MODIFY 回调在同一加载线程上先后执行，按线程各存一份。 */
-    private static final ThreadLocal<Set<Identifier>> FEATURE_PACK_TABLES = ThreadLocal.withInitial(HashSet::new);
 
     private QinggongScrolls() {
         // 物品只在模组初始化时登记一次。
@@ -63,7 +59,7 @@ public final class QinggongScrolls {
         });
         LootTableEvents.MODIFY.register((key, table, source, registries) -> {
             // 只往原版的表里加（含原版实验包改过的）；数据包替换过的表不动。每套一个独立池，不改原有抽取。
-            if (isVanilla(key.identifier(), source)) {
+            if (VanillaLootTables.isVanilla(key.identifier(), source)) {
                 addPools(key.identifier(), table);
             }
         });
@@ -77,25 +73,6 @@ public final class QinggongScrolls {
     /** 某套卷轴的物品 ID，客户端图鉴也用它画图标。 */
     public static Identifier id(QinggongArt art) {
         return Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, art.id() + "_scroll");
-    }
-
-    /** 记下一张战利品表胜出资源的包来源，由 LootTablePackMixin 在扫描目录时调用。 */
-    public static void recordLootTablePack(Identifier tableId, PackSource pack) {
-        // 每次扫描都按本次胜出的资源重写，上一个世界启用过的实验包不会带到下一次加载。
-        if (pack == PackSource.FEATURE) {
-            FEATURE_PACK_TABLES.get().add(tableId);
-        } else {
-            FEATURE_PACK_TABLES.get().remove(tableId);
-        }
-    }
-
-    private static boolean isVanilla(Identifier tableId, LootTableSource source) {
-        // Fabric API 的 LootTableSource 把原版实验包（如 trade_rebalance，GameTest 世界开着）覆盖的表报成 DATA_PACK，
-        // 废弃矿井等表因此认不出是原版。按扫描时记下的包来源补判，和 Progression 残卷注入同一办法。
-        if (source.isBuiltin()) {
-            return true;
-        }
-        return source == LootTableSource.DATA_PACK && FEATURE_PACK_TABLES.get().contains(tableId);
     }
 
     private static void addPools(Identifier tableId, LootTable.Builder table) {
