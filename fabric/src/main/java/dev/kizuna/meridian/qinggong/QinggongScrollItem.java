@@ -36,17 +36,18 @@ public final class QinggongScrollItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
-    /** 服务端读一次卷轴：已会、学会、学不进（身体读不到）三种结果，返回给读者看的那句话。 */
+    /** 服务端读一次卷轴：已会、学会、身体没就绪、身体同时被改四种结果，返回给读者看的那句话。 */
     public static Component read(ServerPlayer reader, QinggongArt art) {
         // 先看会没会，免得重复写身体。
         Component name = Component.translatable(nameKey(art));
         if (QinggongArts.learned(reader).contains(art)) {
             return Component.translatable("message.meridian_qinggong.scroll_known", name);
         }
-        if (!QinggongArts.learn(reader, art)) {
-            return Component.translatable("message.meridian_qinggong.scroll_failed", name);
-        }
-        return Component.translatable("message.meridian_qinggong.scroll_learned", name);
+        return switch (QinggongArts.learnOutcome(reader, art)) {
+            case LEARNED -> Component.translatable("message.meridian_qinggong.scroll_learned", name);
+            case BODY_NOT_READY -> Component.translatable("message.meridian_qinggong.scroll_failed_not_ready", name);
+            case BODY_CHANGED -> Component.translatable("message.meridian_qinggong.scroll_failed_changed", name);
+        };
     }
 
     /** 这一套的名字的语言键，卷轴、图鉴和提示共用。 */

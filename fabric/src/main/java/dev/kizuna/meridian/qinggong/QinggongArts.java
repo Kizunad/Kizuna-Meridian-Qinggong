@@ -60,16 +60,29 @@ public final class QinggongArts {
         return realm.ordinal() >= Realm.TRUE_QI.ordinal() && learned(body).contains(art);
     }
 
-    /** 学会一套，写进身体，并告诉本人客户端；已经会了算成功。身体读不到或被别处同时改了返回假。 */
+    /** 学一套的结果：学会（含本来就会）、身体还没就绪、身体同时被别处改了。 */
+    public enum LearnOutcome {
+        LEARNED,
+        BODY_NOT_READY,
+        BODY_CHANGED
+    }
+
+    /** 学会一套，写进身体，并告诉本人客户端；已经会了算成功。没学成返回假，原因见 {@link #learnOutcome}。 */
     public static boolean learn(ServerPlayer player, QinggongArt art) {
+        // 只关心成没成的调用方走这里。
+        return learnOutcome(player, art) == LearnOutcome.LEARNED;
+    }
+
+    /** 学会一套并说明结果：读不到身体、提交时修订号对不上，各自分开报，好给读者不同的提示。 */
+    public static LearnOutcome learnOutcome(ServerPlayer player, QinggongArt art) {
         // 在原有已学集合上加一项，整份替换这一条进度。
         Optional<BodyMessages.BodySnapshot> body = QinggongStamina.read(player);
         if (body.isEmpty()) {
-            return false;
+            return LearnOutcome.BODY_NOT_READY;
         }
         Set<QinggongArt> arts = learned(body.get());
         if (!arts.add(art)) {
-            return true;
+            return LearnOutcome.LEARNED;
         }
         ListValue.Builder list = ListValue.newBuilder();
         for (QinggongArt known : arts) {
@@ -77,9 +90,9 @@ public final class QinggongArts {
         }
         BodyActivity activity = BodyActivity.newBuilder().putProgress(PROGRESS_ID, Any.pack(list.build())).build();
         if (!QinggongStamina.commit(player, body.get(), activity)) {
-            return false;
+            return LearnOutcome.BODY_CHANGED;
         }
         QinggongArtSync.send(player, arts, art.id());
-        return true;
+        return LearnOutcome.LEARNED;
     }
 }
