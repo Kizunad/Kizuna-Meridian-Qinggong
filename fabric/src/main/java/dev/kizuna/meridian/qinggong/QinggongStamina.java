@@ -11,7 +11,6 @@ import dev.kizuna.meridian.protocol.MeridianProtocol;
 import dev.kizuna.meridian.protocol.pb.ActivityHostMessages.ActivityHostRequest;
 import dev.kizuna.meridian.protocol.pb.ActivityMessages.BodyActivity;
 import dev.kizuna.meridian.protocol.pb.BodyMessages;
-import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostRequest;
 import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostResponse;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.BodyCommand;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.RequestEnvelope;
@@ -180,17 +179,16 @@ public final class QinggongStamina {
 
     static Optional<BodyMessages.BodySnapshot> read(ServerPlayer player) {
         // 身体宿主是必装的；读不到只会是身体尚未建好或已暂停。
-        String requestId = UUID.randomUUID().toString();
-        byte[] payload = HealthHostProtobuf.encodeRequest(HealthHostRequest.newBuilder()
-                .setProtocolVersion(MeridianProtocol.VERSION)
-                .setRequestId(requestId)
-                .setSubjectId(player.getStringUUID())
-                .setInspect(true /* inspect */)
-                .build());
+        // 走宿主的进程内查询：同样结清到当前世界时钟、同一份身体，不再自己编字节、整份校验、再解回来。
+        String subject = player.getStringUUID();
         for (BodyHealthHost host : healthHosts()) {
-            HealthHostResponse response = HealthHostProtobuf.decodeResponse(host.exchange(payload));
-            if (response.getRequestId().equals(requestId) && !response.hasFailure() && response.hasBody()) {
-                return Optional.of(response.getBody());
+            try {
+                Optional<BodyMessages.BodySnapshot> body = host.inspect(subject);
+                if (body.isPresent()) {
+                    return body;
+                }
+            } catch (BodyHealthHost.Rejected refused) {
+                // 和原来收到 failure 回复一样：这个宿主这一刻不给，问下一个。
             }
         }
         return Optional.empty();
