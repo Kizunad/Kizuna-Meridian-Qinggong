@@ -22,10 +22,10 @@ import java.util.Set;
 
 /**
  * 五套真炁轻功各一张卷轴：物品身份、创造栏位置、遗迹箱子里的来源。
- * 放哪几张箱子表、概率多少是待定文档里的草案（orch 12-17 rev 489），定了再改这里。
+ * 放哪几张箱子表、概率多少由用户 12-18 定稿（rev 579）：遗迹箱子、约一成二，读完不消耗。
  */
 public final class QinggongScrolls {
-    /** 每张箱子表各抽一次的概率，和真炁残卷同一档占位值。 */
+    /** 每张箱子表各抽一次的概率，和真炁残卷同一档。 */
     public static final float CHEST_CHANCE = 0.12f;
     /** 卷轴和功法卷放在同一个创造栏里。 */
     private static final ResourceKey<CreativeModeTab> TECHNIQUE_TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB,

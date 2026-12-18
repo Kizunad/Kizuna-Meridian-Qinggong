@@ -31,13 +31,13 @@ public record QinggongArtConfig(double airStepQi, double airStepStaminaRatio, do
             water_run_stamina_per_second = 0.01
             water_run_speed_bonus = 0.3
             # 水上漂时从高处落到水面：照原版落水不摔，只有着水那一刻向下速度超过这个数（格/tick）才照落地算摔伤。
-            # 1.2 约等于从 13 格高处直落；滑翔着水本来就不摔。（待定文档 rev 489 的草案值。）
+            # 1.2 约等于从 13 格高处直落；滑翔着水本来就不摔。（用户 12-18 定稿，rev 579。）
             water_run_hard_landing_speed = 1.2
             # 负重：走跑做功倍率到这个数（负重附属的「重载」从 2 倍起）就做不出二段跳和水上漂；不到时费用乘这个倍率。
             burden_block_multiplier = 2.0
             # 飞檐走壁：沿墙跑每秒的真元、体力比例，沿墙速度基准（疾跑约 0.28），最大下沉速度，
-            # 上墙那一拔的向上速度（乘腿力量；0.5 约再拔高两格，脚离地一人多高），
-            # 一次最长几 tick（乘腿耐力）。负重不禁，只让费用变贵。
+            # 上墙那一拔的向上速度（乘腿力量；0.5 约脚离地 2.8 格），
+            # 一次最长几 tick（乘腿耐力；40 tick 乘沿墙速度约 12 格）。用户 12-18 定稿，rev 579。负重不禁，只让费用变贵。
             wall_run_qi_per_second = 3.0
             wall_run_stamina_per_second = 0.02
             wall_run_speed = 0.32
