@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import dev.kizuna.meridian.qinggong.ConfigFile;
 import org.junit.Test;
 
 /** 连贯移动的数：滑铲起手不比跑慢、只减不增、压着头不停；身体强弱改快慢；伤得重、背得重、没体力就做不出；沿该抓才抓。 */
@@ -150,5 +151,49 @@ public class FlowRulesTest {
                 () -> FlowConfig.parse(FlowConfig.DEFAULT_TEXT.replace("keep = 0.975", "keep = 1.2")));
         // 写成整数也认。
         assertEquals(3, FlowConfig.parse(FlowConfig.DEFAULT_TEXT.replace("fall = 3.0", "fall = 3")).ledge().fall(), 0);
+    }
+
+    /** 第一段写出的旧文件没有后三节：补上默认值，玩家改过的值和注释留着。 */
+    @Test
+    public void oldConfigGainsMissingSections() {
+        String old = FlowConfig.DEFAULT_TEXT.replaceAll("(?s)# 滑铲起跳：.*?(?=# 攀沿翻上)", "")
+                .replaceAll("(?s)# 落地前滚：.*", "").replace("boost = 1.45", "boost = 1.6 # 我改的");
+        assertThrows(IllegalStateException.class, () -> FlowConfig.parse(old));
+        String full = complete(old);
+        FlowConfig config = FlowConfig.parse(full);
+        assertEquals(1.6, config.slide().boost(), 0);
+        assertTrue(full.contains("boost = 1.6 # 我改的"));
+        assertEquals(CONFIG.slideJump(), config.slideJump());
+        assertEquals(CONFIG.wallUp(), config.wallUp());
+        assertEquals(CONFIG.roll(), config.roll());
+        assertEquals(CONFIG.ledge(), config.ledge());
+        assertEquals(full, complete(full));
+    }
+
+    /** 缺单个键就补进它自己那一节：lift 三节都有，不能串。 */
+    @Test
+    public void missingKeysLandInTheirOwnSection() {
+        String old = FlowConfig.DEFAULT_TEXT.replace("lift = 0.36\n", "").replace("handoff_peak = 0.485\n", "")
+                .replace("lift = 0.3\n", "lift = 0.25\n");
+        FlowConfig config = FlowConfig.parse(complete(old));
+        assertEquals(CONFIG.wallUp(), config.wallUp());
+        assertEquals(CONFIG.slideJump(), config.slideJump());
+        assertEquals(0.25, config.ledge().lift(), 0);
+        assertEquals(CONFIG.handoffPeak(), config.handoffPeak(), 0);
+        assertEquals(CONFIG.roll(), FlowConfig.parse(complete("")).roll());
+    }
+
+    /** 不缺键的文件一字不动；写错的值照旧报错，不拿默认值盖掉。 */
+    @Test
+    public void completingNeverHidesMistakes() {
+        assertEquals(FlowConfig.DEFAULT_TEXT, complete(FlowConfig.DEFAULT_TEXT));
+        String wrong = FlowConfig.DEFAULT_TEXT.replace("reach = 1.6", "reach = \"高\"").replace("lift = 0.36\n", "");
+        assertThrows(IllegalStateException.class, () -> FlowConfig.parse(complete(wrong)));
+        String broken = FlowConfig.DEFAULT_TEXT + "[slide\n";
+        assertEquals(broken, complete(broken));
+    }
+
+    private static String complete(String text) {
+        return ConfigFile.complete(text, FlowConfig.DEFAULT_TEXT);
     }
 }

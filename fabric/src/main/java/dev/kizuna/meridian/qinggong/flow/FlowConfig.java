@@ -1,7 +1,7 @@
 package dev.kizuna.meridian.qinggong.flow;
 
+import dev.kizuna.meridian.qinggong.ConfigFile;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 import org.tomlj.Toml;
@@ -103,14 +103,11 @@ public record FlowConfig(String text, Body body, Slide slide, SlideJump slideJum
 
     private static FlowConfig current;
 
-    /** 服务端读配置；缺文件就写默认，写错了直接报错。 */
+    /** 服务端读配置；缺文件就写默认，旧文件缺的键用默认值补上并写回，写错了直接报错、不动文件。 */
     public static void load() {
         Path file = FabricLoader.getInstance().getConfigDir().resolve(FILE);
         try {
-            if (!Files.exists(file)) {
-                Files.writeString(file, DEFAULT_TEXT);
-            }
-            current = parse(Files.readString(file));
+            current = ConfigFile.load(file, DEFAULT_TEXT, FlowConfig::parse);
         } catch (IOException failure) {
             throw new IllegalStateException("读不了连贯移动配置：" + file, failure);
         }

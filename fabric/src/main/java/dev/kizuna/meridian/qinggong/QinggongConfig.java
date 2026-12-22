@@ -5,13 +5,12 @@ import org.tomlj.Toml;
 import org.tomlj.TomlParseResult;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /** config/meridian-qinggong.toml：基准速度、挂墙时长和身体素质倍数的上下限。缺文件时写出默认值。 */
 public record QinggongConfig(double climbSpeed, double hangSeconds, double kickHorizontal, double kickVertical,
                              double minimumScale, double maximumScale, String legTag, String armTag) {
-    private static final String DEFAULT_TEXT = """
+    static final String DEFAULT_TEXT = """
             # 轻功。速度单位为格/tick。
             # 基准：爬墙上升速度、松键后挂墙秒数、蹬墙的水平与竖直速度。
             climb_speed = 0.08
@@ -28,14 +27,11 @@ public record QinggongConfig(double climbSpeed, double hangSeconds, double kickH
 
     private static QinggongConfig current;
 
-    /** 读配置；缺文件就写默认。写错了直接报错，不悄悄退回默认。 */
+    /** 读配置；缺文件就写默认，旧文件缺的键用默认值补上并写回。写错了直接报错、不动文件。 */
     public static QinggongConfig load() {
         Path file = FabricLoader.getInstance().getConfigDir().resolve("meridian-qinggong.toml");
         try {
-            if (!Files.exists(file)) {
-                Files.writeString(file, DEFAULT_TEXT);
-            }
-            current = parse(Files.readString(file));
+            current = ConfigFile.load(file, DEFAULT_TEXT, QinggongConfig::parse);
         } catch (IOException failure) {
             throw new IllegalStateException("读不了轻功配置：" + file, failure);
         }
