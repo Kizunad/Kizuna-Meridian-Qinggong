@@ -153,11 +153,15 @@ public final class QinggongWallRun {
         LAST_SPRINT.put(player.getUUID(), gameTime);
     }
 
+    /** 此刻或刚才还在疾跑；滑铲也用。 */
+    public static boolean sprinted(ServerPlayer player, long gameTime) {
+        Long sprint = LAST_SPRINT.get(player.getUUID());
+        return player.isSprinting() || sprint != null && gameTime - sprint <= SPRINT_GRACE_TICKS;
+    }
+
     private static boolean startable(ServerPlayer player, long gameTime) {
         // 腾空、不在水里、不贴墙爬、不骑乘、不在飞，并且刚才还在疾跑。
-        Long sprint = LAST_SPRINT.get(player.getUUID());
-        boolean sprinted = player.isSprinting() || sprint != null && gameTime - sprint <= SPRINT_GRACE_TICKS;
-        return sprinted && !player.onGround() && !player.isInWater() && !player.isPassenger()
+        return sprinted(player, gameTime) && !player.onGround() && !player.isInWater() && !player.isPassenger()
                 && !player.getAbilities().flying && !player.isFallFlying() && !QinggongServer.engaged(player);
     }
 

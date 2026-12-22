@@ -10,6 +10,7 @@ import dev.kizuna.meridian.qinggong.QinggongRules;
 import dev.kizuna.meridian.qinggong.QinggongWall;
 import dev.kizuna.meridian.qinggong.QinggongWallRun;
 import dev.kizuna.meridian.qinggong.QinggongWaterRun;
+import dev.kizuna.meridian.qinggong.client.flow.FlowClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -37,6 +38,7 @@ public final class QinggongClient implements ClientModInitializer {
     /** 张身被拒后隔多久（tick）再试，免得每 tick 发包。 */
     private static final int GLIDE_RETRY_TICKS = 5;
     private static KeyMapping climbKey;
+    private static KeyMapping.Category category;
     private int glideRetry;
     private boolean wasDown;
     private boolean wasKeyDown;
@@ -48,12 +50,14 @@ public final class QinggongClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         // 键位在「控制」里归入「轻功」一类，可自行改键。
-        KeyMapping.Category category = KeyMapping.Category.register(
+        category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "general"));
         climbKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.meridian_qinggong.climb",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        FlowClient.register();
+        ClientTickEvents.END_CLIENT_TICK.register(FlowClient::tick);
         QinggongCodex.register();
         ClientPlayNetworking.registerGlobalReceiver(QinggongPackets.ENDED,
                 (payload, context) -> QinggongClimb.clientRelease());
@@ -85,6 +89,11 @@ public final class QinggongClient implements ClientModInitializer {
     /** 轻功键（供客户端测试按它）。 */
     public static KeyMapping climbKey() {
         return climbKey;
+    }
+
+    /** 「控制」里轻功这一类。 */
+    public static KeyMapping.Category category() {
+        return category;
     }
 
     private void airStep(Minecraft client, LocalPlayer player) {

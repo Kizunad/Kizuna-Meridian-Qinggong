@@ -2,6 +2,8 @@ package dev.kizuna.meridian.qinggong;
 
 import dev.kizuna.playeranimation.server.ClimbAnimationOverrides;
 import java.util.Optional;
+import dev.kizuna.meridian.qinggong.flow.Flow;
+import dev.kizuna.meridian.qinggong.flow.FlowConfig;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -18,6 +20,7 @@ public final class QinggongFabric implements ModInitializer {
         // 效果和包在两端都要登记。
         QinggongConfig.load();
         QinggongArtConfig.load();
+        FlowConfig.load();
         QinggongEffects.register();
         QinggongPackets.register();
         QinggongScrolls.register();
@@ -25,6 +28,8 @@ public final class QinggongFabric implements ModInitializer {
         // 收按键，交给 receive。
         ServerPlayNetworking.registerGlobalReceiver(QinggongPackets.INPUT,
                 (payload, context) -> receive(context.player(), payload.action()));
+        ServerPlayNetworking.registerGlobalReceiver(QinggongPackets.FLOW,
+                (payload, context) -> Flow.server(context.player(), payload.move()));
 
         ServerTickEvents.END_SERVER_TICK.register(QinggongServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(QinggongAirStep::tick);
@@ -33,11 +38,13 @@ public final class QinggongFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(QinggongFastClimb::tick);
         ServerTickEvents.END_SERVER_TICK.register(QinggongGlide::tick);
         ServerTickEvents.END_SERVER_TICK.register(QinggongArtSync::tick);
+        ServerTickEvents.END_SERVER_TICK.register(Flow::tick);
         // 贴墙时 PA 播自己的攀墙剪辑，而不是梯子的 climb；旁观者都经 PA 的服务端调度看到。
         ClimbAnimationOverrides.register(player -> climbClip(player));
         // 进服时把已学的几套告诉客户端，功法谱才画得出来。
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 QinggongArtSync.joined(handler.getPlayer()));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> Flow.joined(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.getPlayer().getUUID()));
     }
 
@@ -99,5 +106,6 @@ public final class QinggongFabric implements ModInitializer {
         QinggongGlide.forget(player);
         QinggongHints.forget(player);
         QinggongArtSync.forget(player);
+        Flow.forget(player);
     }
 }

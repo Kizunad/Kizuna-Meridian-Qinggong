@@ -1,5 +1,7 @@
 package dev.kizuna.meridian.qinggong;
 
+import dev.kizuna.meridian.qinggong.flow.Flow;
+import dev.kizuna.meridian.qinggong.flow.FlowFitness;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -26,6 +28,14 @@ public final class QinggongPackets {
             Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "known"));
     public static final CustomPacketPayload.Type<Ended> ENDED = new CustomPacketPayload.Type<>(
             Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "ended"));
+    public static final CustomPacketPayload.Type<FlowMove> FLOW = new CustomPacketPayload.Type<>(
+            Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "flow"));
+    public static final CustomPacketPayload.Type<FlowSetup> FLOW_SETUP = new CustomPacketPayload.Type<>(
+            Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "flow_setup"));
+    public static final CustomPacketPayload.Type<FlowBody> FLOW_FITNESS = new CustomPacketPayload.Type<>(
+            Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "flow_fitness"));
+    public static final CustomPacketPayload.Type<FlowRefused> FLOW_REFUSED = new CustomPacketPayload.Type<>(
+            Identifier.fromNamespaceAndPath(QinggongEffects.NAMESPACE, "flow_refused"));
 
     private QinggongPackets() {
         // 只有登记。
@@ -34,6 +44,7 @@ public final class QinggongPackets {
     /** 公共初始化里登记，两端才都能编解码。 */
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(INPUT, Input.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(FLOW, FlowMove.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ENDED, Ended.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SCALE, Scale.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(WATER_RUN, WaterRun.CODEC);
@@ -41,6 +52,9 @@ public final class QinggongPackets {
         PayloadTypeRegistry.clientboundPlay().register(FAST_CLIMB, FastClimb.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GLIDE, Glide.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(KNOWN, Known.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FLOW_SETUP, FlowSetup.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FLOW_FITNESS, FlowBody.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FLOW_REFUSED, FlowRefused.CODEC);
     }
 
     /** 客户端按键动作。 */
@@ -65,6 +79,53 @@ public final class QinggongPackets {
         KEY_DOWN,
         /** 松开轻功键，或开了界面。 */
         KEY_UP
+    }
+
+    private static final StreamCodec<ByteBuf, Flow.Move> MOVE = ByteBufCodecs.idMapper(
+            ordinal -> Flow.Move.values()[ordinal], Flow.Move::ordinal);
+
+    /** 服务端的连贯移动配置原文，进服时发一次。 */
+    public record FlowSetup(String config) implements CustomPacketPayload {
+        static final StreamCodec<ByteBuf, FlowSetup> CODEC =
+                ByteBufCodecs.STRING_UTF8.map(FlowSetup::new, FlowSetup::config);
+
+        @Override
+        public Type<FlowSetup> type() {
+            return FLOW_SETUP;
+        }
+    }
+
+    /** 本人此刻的身体能把连贯移动做成什么样；变了才发。 */
+    public record FlowBody(FlowFitness fitness) implements CustomPacketPayload {
+        static final StreamCodec<ByteBuf, FlowBody> CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, FlowFitness::legBurst, ByteBufCodecs.DOUBLE, FlowFitness::legEndurance,
+                ByteBufCodecs.DOUBLE, FlowFitness::armStrength, ByteBufCodecs.BOOL, FlowFitness::slide,
+                ByteBufCodecs.BOOL, FlowFitness::ledge, FlowFitness::new).map(FlowBody::new, FlowBody::fitness);
+
+        @Override
+        public Type<FlowBody> type() {
+            return FLOW_FITNESS;
+        }
+    }
+
+    /** 服务端不认客户端报的这一段。 */
+    public record FlowRefused(Flow.Move move) implements CustomPacketPayload {
+        static final StreamCodec<ByteBuf, FlowRefused> CODEC = MOVE.map(FlowRefused::new, FlowRefused::move);
+
+        @Override
+        public Type<FlowRefused> type() {
+            return FLOW_REFUSED;
+        }
+    }
+
+    /** 客户端报连贯移动换到哪一段。 */
+    public record FlowMove(Flow.Move move) implements CustomPacketPayload {
+        static final StreamCodec<ByteBuf, FlowMove> CODEC = MOVE.map(FlowMove::new, FlowMove::move);
+
+        @Override
+        public Type<FlowMove> type() {
+            return FLOW;
+        }
     }
 
     public record Input(Action action) implements CustomPacketPayload {

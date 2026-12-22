@@ -14,6 +14,8 @@ import dev.kizuna.meridian.protocol.pb.BodyMessages;
 import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostResponse;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.BodyCommand;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.RequestEnvelope;
+import dev.kizuna.meridian.qinggong.flow.FlowConfig;
+import dev.kizuna.meridian.qinggong.flow.FlowFitness;
 import dev.kizuna.meridian.server.BodyActivityHost;
 import dev.kizuna.meridian.server.BodyHealthHost;
 import net.fabricmc.loader.api.FabricLoader;
@@ -132,6 +134,44 @@ public final class QinggongStamina {
         }
         return new QinggongLegs(ratio(now[0], base[0], config), ratio(now[1], base[1], config),
                 ratio(now[2], base[2], config));
+    }
+
+    /**
+     * 凡人的连贯移动要的身体：腿的爆发和耐力、臂的力量，加上伤势、负重、体力够不够。读不到身体就什么也做不出。
+     */
+    public static FlowFitness flow(ServerPlayer player, FlowConfig flow, double burden) {
+        Optional<BodyMessages.BodySnapshot> message = read(player);
+        if (message.isEmpty()) {
+            return new FlowFitness(1, 1, 1, false, false);
+        }
+        BodySnapshot body = BodyProtobuf.fromMessage(message.get());
+        QinggongConfig config = QinggongConfig.get();
+        double[] base = new double[3];
+        double[] now = new double[3];
+        for (Anatomy.TissueDefinition tissue : body.structure().tissues()) {
+            boolean leg = tissue.tags().stream().anyMatch(tag -> tag.value().equals(config.legTag()));
+            boolean arm = tissue.tags().stream().anyMatch(tag -> tag.value().equals(config.armTag()));
+            if (!leg && !arm) {
+                continue;
+            }
+            Anatomy.TissueCapacity available = TissueCapabilities.available(body, tissue.id());
+            if (leg) {
+                base[0] += tissue.capacity().burstWatts();
+                now[0] += available.burstWatts();
+                base[1] += tissue.capacity().enduranceJoules();
+                now[1] += available.enduranceJoules();
+            }
+            if (arm) {
+                base[2] += tissue.capacity().strengthNewtons();
+                now[2] += available.strengthNewtons();
+            }
+        }
+        return FlowFitness.of(flow, raw(now[0], base[0]), raw(now[1], base[1]), raw(now[2], base[2]),
+                QinggongBurden.blocked(burden), HumanStamina.from(body).remainingRatio(), burden);
+    }
+
+    private static double raw(double available, double base) {
+        return base <= 0 ? 1 : available / base;
     }
 
     private static double ratio(double available, double base, QinggongConfig config) {

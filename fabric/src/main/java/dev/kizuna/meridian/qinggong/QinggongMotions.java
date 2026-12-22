@@ -69,12 +69,20 @@ public final class QinggongMotions {
 
     /** 按给定快慢从此刻起播一段；动画仓里没有这段就跳过。 */
     public static void play(ServerPlayer player, String clip, float rate) {
+        play(player, clip, rate, 0);
+    }
+
+    /** 同上，但剪辑从第 skip 刻（剪辑自己的刻）接着播，前面的不要。 */
+    public static void play(ServerPlayer player, String clip, float rate, double skip) {
         try {
             if (!ServerPlayerAnimations.animationIds().contains(clip)) {
                 missing(clip);
                 return;
             }
-            ServerPlayerAnimations.playFrom(player, clip, player.level().getGameTime(), rate);
+            // 动画仓只许放慢，给它大于 1 的快慢会整段不播；身体强的人位移照快，剪辑按常速。
+            float shown = Math.min(1, rate);
+            long now = player.level().getGameTime();
+            ServerPlayerAnimations.playFrom(player, clip, Math.max(0, now - Math.round(skip / shown)), shown);
         } catch (RuntimeException failure) {
             // 动作出错不影响轻功结算。
             LOG.warn("轻功动作 {} 播放失败", clip, failure);

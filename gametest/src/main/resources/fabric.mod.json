@@ -5,7 +5,7 @@
   "name": "轻功整合验证",
   "environment": "server",
   "entrypoints": {
-    "fabric-gametest": ["dev.kizuna.meridian.qinggong.test.QinggongGameTest", "dev.kizuna.meridian.qinggong.test.QinggongArtsGameTest", "dev.kizuna.meridian.qinggong.test.QinggongInspectGameTest"]
+    "fabric-gametest": ["dev.kizuna.meridian.qinggong.test.QinggongGameTest", "dev.kizuna.meridian.qinggong.test.QinggongArtsGameTest", "dev.kizuna.meridian.qinggong.test.QinggongFlowGameTest", "dev.kizuna.meridian.qinggong.test.QinggongInspectGameTest"]
   },
   "depends": {"fabric-api": "*", "meridian_qinggong": "*", "meridian_human_host": "*"}
 }

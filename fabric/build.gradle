@@ -22,6 +22,8 @@ dependencies {
     compileOnly('dev.kizuna.meridian.ui:client') { transitive = false }
     // 界面附属只有客户端 JAR：对它的硬依赖写在只在客户端加载的嵌套模组里，专用服务端跳过它，主模组不依赖界面附属。
     include project(':client')
+    testImplementation libs.junit4
+    testImplementation libs.tomlj
 }
 
 processResources {
