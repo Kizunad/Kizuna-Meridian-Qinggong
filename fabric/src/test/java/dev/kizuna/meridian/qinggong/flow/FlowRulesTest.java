@@ -12,11 +12,11 @@ public class FlowRulesTest {
     private static final double SPRINT = 0.28;
     private static final FlowConfig CONFIG = FlowConfig.parse(FlowConfig.DEFAULT_TEXT);
     private static final FlowFitness PLAIN = FlowFitness.NEUTRAL;
-    private static final FlowFitness STRONG = body(1.5, 1.5, 1.5);
-    private static final FlowFitness WEAK = body(0.5, 0.5, 0.5);
+    private static final FlowFitness STRONG = body(1.5, 1.5, 1.5, 1.5);
+    private static final FlowFitness WEAK = body(0.5, 0.5, 0.5, 0.5);
 
-    private static FlowFitness body(double burst, double endurance, double arm) {
-        return FlowFitness.of(CONFIG, burst, endurance, arm, false, 1, 1);
+    private static FlowFitness body(double strength, double burst, double endurance, double arm) {
+        return FlowFitness.of(CONFIG, strength, burst, endurance, arm, false, 1, 1);
     }
 
     @Test
@@ -78,17 +78,18 @@ public class FlowRulesTest {
     @Test
     public void woundsLoadAndFatigueForbid() {
         // 倍数夹到下限以后看不出伤得多重，门槛要拿原值比。
-        FlowFitness legless = body(0.29, 1, 1);
-        assertTrue(!legless.slide() && legless.ledge() && legless.legBurst() == CONFIG.body().minimum());
-        FlowFitness armless = body(1, 1, 0.29);
-        assertTrue(armless.slide() && !armless.ledge());
-        assertTrue(body(0.31, 0.31, 0.31).slide() && body(0.31, 0.31, 0.31).ledge());
-        FlowFitness loaded = FlowFitness.of(CONFIG, 1, 1, 1, true, 1, 2);
-        assertTrue(loaded.slide() && !loaded.ledge());
+        FlowFitness legless = body(1, 0.29, 1, 1);
+        assertTrue(!legless.slide() && !legless.slideJump() && !legless.wallUp() && !legless.roll() && legless.ledge() && legless.legBurst() == CONFIG.body().minimum());
+        FlowFitness armless = body(1, 1, 1, 0.29);
+        assertTrue(armless.slide() && armless.slideJump() && armless.wallUp() && armless.roll() && !armless.ledge());
+        assertFalse(body(0.29, 1, 1, 1).wallUp());
+        assertTrue(body(0.31, 0.31, 0.31, 0.31).slide() && body(0.31, 0.31, 0.31, 0.31).ledge());
+        FlowFitness loaded = FlowFitness.of(CONFIG, 1, 1, 1, 1, true, 1, 2);
+        assertTrue(loaded.slide() && loaded.slideJump() && loaded.roll() && !loaded.wallUp() && !loaded.ledge());
         // 剩 2%：滑得动、翻不动；背着双倍负重滑也不够。
-        FlowFitness tired = FlowFitness.of(CONFIG, 1, 1, 1, false, 0.02, 1);
+        FlowFitness tired = FlowFitness.of(CONFIG, 1, 1, 1, 1, false, 0.02, 1);
         assertTrue(tired.slide() && !tired.ledge());
-        assertFalse(FlowFitness.of(CONFIG, 1, 1, 1, false, 0.02, 2).slide());
+        assertFalse(FlowFitness.of(CONFIG, 1, 1, 1, 1, false, 0.02, 2).slide());
     }
 
     @Test
@@ -108,6 +109,38 @@ public class FlowRulesTest {
             assertTrue(FlowRules.handoff(CONFIG, speed) + FlowRules.VANILLA_SPRINT_STEP + FlowRules.VANILLA_JUMP_PUSH
                     <= CONFIG.handoffPeak() + 1e-9);
         }
+    }
+
+    @Test
+    public void slideJumpNeverLosesSpeed() {
+        for (FlowFitness body : new FlowFitness[] {WEAK, PLAIN, STRONG}) {
+            double now = FlowRules.slide(CONFIG, body, SPRINT, 10, false);
+            double launch = FlowRules.launch(CONFIG, body, now, SPRINT);
+            assertTrue(launch >= now && launch >= SPRINT);
+            assertTrue("比原版跳得还低", FlowRules.launchLift(CONFIG, body, false, 0.333) >= 0.333);
+        }
+        assertTrue(FlowRules.launchLift(CONFIG, WEAK, true, 0) < FlowRules.launchLift(CONFIG, STRONG, true, 0));
+        assertTrue(FlowRules.launch(CONFIG, WEAK, 0, SPRINT) < FlowRules.launch(CONFIG, STRONG, 0, SPRINT));
+    }
+
+    @Test
+    public void strongerLegsRunHigherUpTheWall() {
+        assertTrue(height(WEAK) < height(PLAIN) && height(PLAIN) < height(STRONG));
+        assertEquals("寻常人上墙约三格", 2.9, height(PLAIN), 0.2);
+    }
+
+    private static double height(FlowFitness body) {
+        double sum = 0;
+        for (int tick = 0; tick < CONFIG.wallUp().ticks(); tick++) {
+            sum += Math.max(0, FlowRules.wallLift(CONFIG, body, 0, tick));
+        }
+        return sum;
+    }
+
+    @Test
+    public void rollForgivesMoreWithBetterLegs() {
+        assertEquals(CONFIG.roll().forgives(), FlowRules.forgiven(CONFIG, PLAIN), 1e-9);
+        assertTrue(FlowRules.forgiven(CONFIG, WEAK) < FlowRules.forgiven(CONFIG, body(1.5, 1, 0.5, 1)));
     }
 
     @Test

@@ -24,7 +24,8 @@ import net.minecraft.world.entity.LivingEntity;
 public final class Flow {
     /** 一段移动；顺序随包传，只往后加。clip 是进这一段时播的剪辑。 */
     public enum Move {
-        NONE(""), SLIDE(SLIDE_ENTER), LEDGE(LEDGE_CLIMB);
+        NONE(""), SLIDE(SLIDE_ENTER), LEDGE(LEDGE_CLIMB), SLIDE_JUMP("move_slide_jump"),
+        WALL_UP("move_wall_run_up"), ROLL("move_roll");
 
         private final String clip;
 
@@ -32,13 +33,18 @@ public final class Flow {
             this.clip = clip;
         }
 
-        /** 这一段的速度全由状态机给，方向键不再往上加。 */
+        /** 这一段的速度全由状态机给，方向键不再往上加；滑铲起跳腾空时照原版转向。 */
         public boolean driven() {
-            return this != NONE;
+            return this != NONE && this != SLIDE_JUMP;
+        }
+
+        /** 起跳的前冲由状态机给，原版疾跑起跳那一推不要。 */
+        public boolean ownsPush() {
+            return this == SLIDE || this == SLIDE_JUMP;
         }
 
         boolean low() {
-            return this == SLIDE;
+            return this == SLIDE || this == ROLL;
         }
     }
 
@@ -55,21 +61,23 @@ public final class Flow {
     private static final int FITNESS_TICKS = 20;
     /** 客户端报结束的包可能晚到，多等这么久再由服务端收。 */
     private static final int LATE = 20;
+    /** 滑铲起跳停在末帧，腾空最多播这么久。 */
+    private static final int AIRBORNE_TICKS = 40;
     /** 两端位置差的余地。 */
     private static final double SLACK = 0.5;
 
     /** 停在末帧的剪辑到点要停；then 不空就接着播它（循环段，不用再停）。 */
     private record Cue(String clip, long stopAt, String then) { }
 
-    /** 服务端认下的一段：到 until 还没报结束就由服务端收。 */
-    private record Active(Move move, long until) { }
+    /** 服务端认下的一段：到 until 还没报结束就由服务端收；forgiven 是前滚少算的摔落格数。 */
+    private record Active(Move move, long until, double forgiven) { }
 
     private static final Map<UUID, Cue> CUES = new ConcurrentHashMap<>();
     /** 换段时旧剪辑垫在底下多留几刻：先停后播的话，新剪辑还没淡入，会露出一刻站姿。 */
     private static final int OVERLAP_TICKS = 2;
     /** 已经有新剪辑盖上、到点要停的旧剪辑。 */
     private static final Map<UUID, Map<String, Long>> RETIRED = new ConcurrentHashMap<>();
-    /** 滑铲时的身形：一格高的洞钻得过。 */
+    /** 滑铲、前滚时的身形：一格高的洞钻得过。 */
     private static final EntityDimensions LOW = EntityDimensions.scalable(0.6f, 0.9f).withEyeHeight(0.6f);
     private static final Map<UUID, Active> SERVER = new ConcurrentHashMap<>();
     private static final Map<UUID, FlowFitness> SENT = new ConcurrentHashMap<>();
@@ -115,9 +123,8 @@ public final class Flow {
         FlowConfig config = FlowConfig.get();
         double cost = QinggongBurden.multiplier(player);
         FlowFitness fitness = fitness(player);
-        double stamina = move == Move.SLIDE ? config.slide().stamina() : config.ledge().stamina();
         if (!fitness.allows(move) || !placed(player, move, config)
-                || QinggongStamina.pay(player, stamina * cost) != QinggongStamina.Payment.PAID) {
+                || QinggongStamina.pay(player, config.stamina(move) * cost) != QinggongStamina.Payment.PAID) {
             // 不认：上一段也一起收，叫客户端退出来，之后照原版跑跳。
             enter(player, Move.NONE, fitness);
             if (ServerPlayNetworking.canSend(player, QinggongPackets.FLOW_REFUSED)) {
@@ -137,12 +144,40 @@ public final class Flow {
                 || QinggongWallRun.running(player) || QinggongGlide.running(player)) {
             return false;
         }
-        if (move == Move.SLIDE) {
-            return player.onGround() && QinggongWallRun.sprinted(player, player.level().getGameTime());
-        }
-        return !player.onGround() && player.fallDistance <= config.ledge().fall() + SLACK
-                && QinggongWall.find(player).map(wall -> FlowLedge.top(player, wall, config.ledge().reach() + SLACK))
-                .filter(java.util.OptionalDouble::isPresent).isPresent();
+        boolean sprinted = QinggongWallRun.sprinted(player, player.level().getGameTime());
+        return switch (move) {
+            case NONE -> true;
+            case SLIDE -> player.onGround() && sprinted;
+            // 只能从认下的滑铲里跳。
+            case SLIDE_JUMP -> of(player) == Move.SLIDE && FlowLedge.canStand(player);
+            case WALL_UP -> !player.onGround() && sprinted && player.fallDistance <= config.ledge().fall() + SLACK
+                    && QinggongWall.find(player).isPresent();
+            case LEDGE -> !player.onGround() && player.fallDistance <= config.ledge().fall() + SLACK
+                    && QinggongWall.find(player)
+                    .map(wall -> FlowLedge.top(player, wall, config.ledge().reach() + SLACK))
+                    .filter(java.util.OptionalDouble::isPresent).isPresent();
+            // 摔够高、地就在脚下：不许在半空早早报了等着落地。
+            case ROLL -> !player.onGround() && player.fallDistance >= config.roll().fall() - SLACK
+                    && FlowLedge.groundWithin(player, FlowRules.falling(player.fallDistance) + SLACK);
+        };
+    }
+
+    /** 这一摔少算几格：在认下的前滚里才有。 */
+    public static double forgiven(LivingEntity entity) {
+        Active active = entity.level().isClientSide() ? null : SERVER.get(entity.getUUID());
+        return active == null ? 0 : active.forgiven();
+    }
+
+    /** 这一段正常最多几 tick。 */
+    private static int ticks(FlowConfig config, FlowFitness fitness, Move move) {
+        return switch (move) {
+            case NONE -> 0;
+            case SLIDE -> FlowRules.slideTicks(config, fitness);
+            case LEDGE -> FlowRules.ledgeTicks(config, fitness);
+            case SLIDE_JUMP -> AIRBORNE_TICKS;
+            case WALL_UP -> config.wallUp().ticks();
+            case ROLL -> config.roll().ticks();
+        };
     }
 
     /** 面前的沿比脚高多少；找不到按够得着的最高算，剪辑从头播。 */
@@ -170,8 +205,8 @@ public final class Flow {
         if (move == Move.NONE) {
             SERVER.remove(player.getUUID());
         } else {
-            int ticks = move == Move.SLIDE ? FlowRules.slideTicks(config, fitness) : FlowRules.ledgeTicks(config, fitness);
-            SERVER.put(player.getUUID(), new Active(move, now + ticks + LATE));
+            SERVER.put(player.getUUID(), new Active(move, now + ticks(config, fitness, move) + LATE,
+                    move == Move.ROLL ? FlowRules.forgiven(config, fitness) : 0));
         }
         if (before.low() != move.low()) {
             player.refreshDimensions();

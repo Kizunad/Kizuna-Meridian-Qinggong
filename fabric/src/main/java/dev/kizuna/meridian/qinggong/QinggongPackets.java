@@ -98,9 +98,11 @@ public final class QinggongPackets {
     /** 本人此刻的身体能把连贯移动做成什么样；变了才发。 */
     public record FlowBody(FlowFitness fitness) implements CustomPacketPayload {
         static final StreamCodec<ByteBuf, FlowBody> CODEC = StreamCodec.composite(
-                ByteBufCodecs.DOUBLE, FlowFitness::legBurst, ByteBufCodecs.DOUBLE, FlowFitness::legEndurance,
-                ByteBufCodecs.DOUBLE, FlowFitness::armStrength, ByteBufCodecs.BOOL, FlowFitness::slide,
-                ByteBufCodecs.BOOL, FlowFitness::ledge, FlowFitness::new).map(FlowBody::new, FlowBody::fitness);
+                ByteBufCodecs.DOUBLE, FlowFitness::legStrength, ByteBufCodecs.DOUBLE, FlowFitness::legBurst,
+                ByteBufCodecs.DOUBLE, FlowFitness::legEndurance, ByteBufCodecs.DOUBLE, FlowFitness::armStrength,
+                ByteBufCodecs.BOOL, FlowFitness::slide, ByteBufCodecs.BOOL, FlowFitness::slideJump,
+                ByteBufCodecs.BOOL, FlowFitness::wallUp, ByteBufCodecs.BOOL, FlowFitness::ledge,
+                ByteBufCodecs.BOOL, FlowFitness::roll, FlowFitness::new).map(FlowBody::new, FlowBody::fitness);
 
         @Override
         public Type<FlowBody> type() {

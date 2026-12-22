@@ -20,7 +20,50 @@ public final class FlowRules {
     static final double GROUND_KEEP = 0.546;
     static final double VANILLA_SPRINT_STEP = 0.13;
 
+    /** 原版起跳最高多少格：这么高加上够得着的，跳起来直接抓沿，不用上墙跑。 */
+    public static final double JUMP_HEIGHT = 1.2;
+    static final double GRAVITY = 0.08;
+    static final double AIR_KEEP = 0.98;
+    /** 带着的上升速度最多按起初升速的几倍算、每 tick 多掉几份。 */
+    private static final double CARRIED_LIFT = 1.2;
+    private static final double CARRIED_LOSS = 2;
+
     private FlowRules() { }
+
+    /** 滑铲起跳的水平速度：不丢滑铲此刻的速度，爆发好的人比跑速更快。 */
+    public static double launch(FlowConfig config, FlowFitness fitness, double now, double entry) {
+        return Math.max(now, entry * (1 + (config.slideJump().carry() - 1) * fitness.legBurst()));
+    }
+
+    /** 滑铲起跳给多少上升速度：高度随腿力走，再弱也不低于原版已经给的 rising。 */
+    public static double launchLift(FlowConfig config, FlowFitness fitness, boolean grounded, double rising) {
+        double lift = config.slideJump().lift() * Math.sqrt(fitness.legStrength());
+        // 已经离地就是跳后第二 tick，按原版重力折一步。
+        return Math.max(rising, grounded ? lift : (lift - GRAVITY) * AIR_KEEP);
+    }
+
+    /** 滑铲起跳腾空第 tick 刻至少还有多快。 */
+    public static double carried(FlowConfig config, double launch, int tick) {
+        return launch * Math.pow(config.slideJump().keep(), tick);
+    }
+
+    /** 上墙跑第 tick 刻往上多少；起跳带着的上升速度更大就先用它。 */
+    public static double wallLift(FlowConfig config, FlowFitness fitness, double carried, int tick) {
+        FlowConfig.WallUp wall = config.wallUp();
+        double lift = wall.lift() * fitness.legStrength();
+        double loss = wall.loss() * fitness.legStrength();
+        return Math.max(Math.min(carried, lift * CARRIED_LIFT) - tick * loss * CARRIED_LOSS, lift - tick * loss);
+    }
+
+    /** 前滚少算几格摔落。 */
+    public static double forgiven(FlowConfig config, FlowFitness fitness) {
+        return config.roll().forgives() * (fitness.legStrength() + fitness.legEndurance()) / 2;
+    }
+
+    /** 掉了 fall 格以后，每 tick 大约落多少。 */
+    static double falling(double fall) {
+        return Math.sqrt(2 * GRAVITY * Math.max(0, fall));
+    }
 
     /** 踩实交回跑步时留多少速度：动作里给的速度没过地面摩擦，要先折一遍，不然原版那一步和起跳前冲会叠在满速上。 */
     public static double handoff(FlowConfig config, double speed) {

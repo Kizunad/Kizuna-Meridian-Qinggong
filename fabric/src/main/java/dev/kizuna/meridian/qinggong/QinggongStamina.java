@@ -137,17 +137,17 @@ public final class QinggongStamina {
     }
 
     /**
-     * 凡人的连贯移动要的身体：腿的爆发和耐力、臂的力量，加上伤势、负重、体力够不够。读不到身体就什么也做不出。
+     * 凡人的连贯移动要的身体：腿的力量、爆发和耐力，臂的力量，加上伤势、负重、体力够不够。读不到身体就什么也做不出。
      */
     public static FlowFitness flow(ServerPlayer player, FlowConfig flow, double burden) {
         Optional<BodyMessages.BodySnapshot> message = read(player);
         if (message.isEmpty()) {
-            return new FlowFitness(1, 1, 1, false, false);
+            return FlowFitness.NONE;
         }
         BodySnapshot body = BodyProtobuf.fromMessage(message.get());
         QinggongConfig config = QinggongConfig.get();
-        double[] base = new double[3];
-        double[] now = new double[3];
+        double[] base = new double[4];
+        double[] now = new double[4];
         for (Anatomy.TissueDefinition tissue : body.structure().tissues()) {
             boolean leg = tissue.tags().stream().anyMatch(tag -> tag.value().equals(config.legTag()));
             boolean arm = tissue.tags().stream().anyMatch(tag -> tag.value().equals(config.armTag()));
@@ -160,14 +160,16 @@ public final class QinggongStamina {
                 now[0] += available.burstWatts();
                 base[1] += tissue.capacity().enduranceJoules();
                 now[1] += available.enduranceJoules();
+                base[3] += tissue.capacity().strengthNewtons();
+                now[3] += available.strengthNewtons();
             }
             if (arm) {
                 base[2] += tissue.capacity().strengthNewtons();
                 now[2] += available.strengthNewtons();
             }
         }
-        return FlowFitness.of(flow, raw(now[0], base[0]), raw(now[1], base[1]), raw(now[2], base[2]),
-                QinggongBurden.blocked(burden), HumanStamina.from(body).remainingRatio(), burden);
+        return FlowFitness.of(flow, raw(now[3], base[3]), raw(now[0], base[0]), raw(now[1], base[1]),
+                raw(now[2], base[2]), QinggongBurden.blocked(burden), HumanStamina.from(body).remainingRatio(), burden);
     }
 
     private static double raw(double available, double base) {

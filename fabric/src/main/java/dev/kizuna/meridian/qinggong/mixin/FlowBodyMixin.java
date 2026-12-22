@@ -10,9 +10,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** 连贯移动：滑铲时人矮下来；动作给速度的时候方向键不再往上加。 */
+/** 连贯移动：滑铲、前滚时人矮下来；动作给速度的时候方向键不再往上加，滑铲里起跳没有原版那一推；前滚着地少算几格摔落。 */
 @Mixin(LivingEntity.class)
 public abstract class FlowBodyMixin {
     @Inject(method = "getDimensions", at = @At("HEAD"), cancellable = true)
@@ -29,5 +30,17 @@ public abstract class FlowBodyMixin {
     @ModifyVariable(method = "travel", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private Vec3 flowInput(Vec3 input) {
         return (Object) this instanceof Player player && Flow.of(player).driven() ? Vec3.ZERO : input;
+    }
+
+    /** 滑铲的速度已经比跑快，原版疾跑起跳再推 0.2 会猛冲一刻又掉回来；起跳多快由状态机给。 */
+    @Redirect(method = "jumpFromGround", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;isSprinting()Z"))
+    private boolean flowJumpPush(LivingEntity entity) {
+        return entity.isSprinting() && !(entity instanceof Player player && Flow.of(player).ownsPush());
+    }
+
+    @ModifyVariable(method = "causeFallDamage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private double flowFall(double distance) {
+        return (Object) this instanceof Player player ? Math.max(0, distance - Flow.forgiven(player)) : distance;
     }
 }

@@ -33,6 +33,11 @@ public final class FlowLedge {
         return OptionalDouble.empty();
     }
 
+    /** 脚下 distance 格以内有没有地。 */
+    public static boolean groundWithin(LivingEntity player, double distance) {
+        return !player.level().noCollision(player, player.getBoundingBox().expandTowards(0, -distance, 0));
+    }
+
     /** 站得直吗；滑在矮洞里就站不直。 */
     public static boolean canStand(LivingEntity player) {
         return player.level().noCollision(player, standing(player));

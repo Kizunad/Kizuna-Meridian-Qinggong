@@ -19,7 +19,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 凡人连贯移动的本机状态机：疾跑中按潜行滑铲，跳起来够得着沿就攀着翻上去，每次换段都从上一段的末速度算起。
+ * 凡人连贯移动的本机状态机：疾跑中按潜行滑铲、滑铲中按跳起跳，跳起来够得着沿就攀着翻上去、
+ * 够不着就先上墙跑几步，高处落地前按潜行前滚；每次换段都从上一段的末速度算起。
  * 每个客户端 tick 末跑一次，给下一 tick 的速度；换段时报服务端。数值和身体倍数都由服务端发来，没收到就不动。
  */
 public final class FlowClient {
@@ -27,6 +28,8 @@ public final class FlowClient {
     private static final double SKIN = 0.02;
     /** 翻上时贴住墙的力。 */
     private static final double PRESS = 0.06;
+    /** 前滚报了以后这么多 tick 还没着地就不等了。 */
+    private static final int ROLL_WAIT = 3;
     private static FlowConfig config;
     private static FlowFitness fitness;
     private static Move move = Move.NONE;
@@ -34,7 +37,12 @@ public final class FlowClient {
     private static int sinceSprint = LONG_AGO;
     private static int sinceGround = LONG_AGO;
     private static int sinceLowPress = LONG_AGO;
+    private static int sinceJumpPress = LONG_AGO;
     private static boolean lowWas;
+    private static boolean jumpWas;
+    private static boolean landed;
+    private static double launch;
+    private static double lift;
     private static double entry;
     private static double runSpeed;
     private static double takeoff;
@@ -73,6 +81,9 @@ public final class FlowClient {
         boolean low = client.options.keyShift.isDown();
         sinceLowPress = low && !lowWas ? 0 : sinceLowPress + 1;
         lowWas = low;
+        boolean jump = client.options.keyJump.isDown();
+        sinceJumpPress = jump && !jumpWas ? 0 : sinceJumpPress + 1;
+        jumpWas = jump;
         sinceSprint = player.isSprinting() ? 0 : sinceSprint + 1;
         sinceGround = player.onGround() ? 0 : sinceGround + 1;
         // 位置差就是上一 tick 真走了多少；撞墙那一 tick 以前的跑速还留几 tick，翻上去以后接着用。
@@ -96,14 +107,19 @@ public final class FlowClient {
         switch (move) {
             case SLIDE -> slide(player);
             case LEDGE -> climb(player);
-            case NONE -> free(player, speed);
+            case WALL_UP -> wallUp(player);
+            case ROLL -> roll(player);
+            case NONE, SLIDE_JUMP -> free(player, speed);
         }
         tick++;
     }
 
-    /** 没在任何一段里：看能接哪一段。 */
+    /** 没在任何一段里，或滑铲起跳腾空中：看能接哪一段。 */
     private static void free(LocalPlayer player, double speed) {
         if (player.onGround()) {
+            if (move == Move.SLIDE_JUMP && tick > 1) {
+                enter(player, Move.NONE);
+            }
             if (fitness.slide() && sinceLowPress <= FlowRules.BUFFER && sinceSprint <= FlowRules.SPRINT_GRACE
                     && speed > config.slide().stop()) {
                 sinceLowPress = LONG_AGO;
@@ -114,8 +130,22 @@ public final class FlowClient {
             }
             return;
         }
-        // 按着潜行就是不想抓。
-        if (!fitness.ledge() || !FlowSettings.autoLedge() || lowWas || player.zza <= 0) {
+        if (move == Move.SLIDE_JUMP) {
+            carry(player);
+        }
+        // 下一 tick 就着地、掉得够高、刚按了潜行：摔落由服务端在着地那一下算，所以抢在前一 tick 报。
+        double sink = player.getDeltaMovement().y;
+        if (fitness.roll() && sinceLowPress <= FlowRules.BUFFER && sink < 0
+                && peak - player.getY() - sink >= config.roll().fall() && FlowLedge.groundWithin(player, -sink)) {
+            sinceLowPress = LONG_AGO;
+            heading = flat(player);
+            entry = Math.min(config.handoffPeak(), Math.max(config.roll().speed(), runSpeed));
+            landed = false;
+            enter(player, Move.ROLL);
+            return;
+        }
+        // 按着潜行就是不想抓、不想上墙。
+        if (lowWas || player.zza <= 0) {
             return;
         }
         var facing = QinggongWall.find(player);
@@ -123,7 +153,7 @@ public final class FlowClient {
             return;
         }
         OptionalDouble top = FlowLedge.top(player, facing.get(), config.ledge().reach());
-        if (top.isPresent() && FlowRules.grabs(config, top.getAsDouble() - player.getY(), top.getAsDouble() - takeoff,
+        if (fitness.ledge() && FlowSettings.autoLedge() && top.isPresent() && FlowRules.grabs(config, top.getAsDouble() - player.getY(), top.getAsDouble() - takeoff,
                 player.getDeltaMovement().y < 0, peak - player.getY())) {
             wall = facing.get();
             ledge = top.getAsDouble();
@@ -131,13 +161,83 @@ public final class FlowClient {
             over = 0;
             enter(player, Move.LEDGE);
             climb(player);
+            return;
         }
+        // 跳到最高也够不着沿的墙才上；一两格的台阶和矮墙留给跳和攀沿。
+        double jumpable = sink < 0 ? config.ledge().reach()
+                : takeoff + FlowRules.JUMP_HEIGHT + config.ledge().reach() - player.getY();
+        if (fitness.wallUp() && jumpWas && sinceSprint <= FlowRules.SPRINT_GRACE && runSpeed >= config.wallUp().entry()
+                && FlowLedge.top(player, facing.get(), jumpable).isEmpty()) {
+            wall = facing.get();
+            entry = runSpeed;
+            lift = sink;
+            enter(player, Move.WALL_UP);
+            wallUp(player);
+        }
+    }
+
+    /** 滑铲起跳腾空：水平速度不低于起跳带的那些，转向照原版；撞上东西就不硬推。 */
+    private static void carry(LocalPlayer player) {
+        Vec3 velocity = player.getDeltaMovement();
+        double flat = velocity.horizontalDistance();
+        double keep = FlowRules.carried(config, launch, tick);
+        if (flat > 0.05 && flat < keep && !player.horizontalCollision) {
+            player.setDeltaMovement(velocity.x / flat * keep, velocity.y, velocity.z / flat * keep);
+        }
+    }
+
+    private static void wallUp(LocalPlayer player) {
+        OptionalDouble top = FlowLedge.top(player, wall, config.ledge().reach());
+        if (top.isPresent() && fitness.ledge() && FlowSettings.autoLedge() && !lowWas) {
+            ledge = top.getAsDouble();
+            over = 0;
+            enter(player, Move.LEDGE);
+            climb(player);
+            return;
+        }
+        double up = FlowRules.wallLift(config, fitness, lift, tick);
+        // 跑完了、松了跳键、墙没了、碰了头：照原版往下掉。
+        if (tick >= config.wallUp().ticks() || up <= 0 || !jumpWas || tick > 0 && player.verticalCollision
+                || QinggongWall.find(player).isEmpty()) {
+            enter(player, Move.NONE);
+            return;
+        }
+        player.setDeltaMovement(wall.getStepX() * PRESS, up, wall.getStepZ() * PRESS);
+    }
+
+    private static void roll(LocalPlayer player) {
+        if (!landed) {
+            if (!player.onGround()) {
+                if (tick > ROLL_WAIT) {
+                    enter(player, Move.NONE);
+                }
+                return;
+            }
+            landed = true;
+            tick = 0;
+        }
+        if (tick >= config.roll().ticks() && FlowLedge.canStand(player)) {
+            enter(player, Move.NONE);
+            player.setSprinting(player.zza > 0);
+            handOff(player, heading, entry);
+            return;
+        }
+        player.setDeltaMovement(heading.x * entry, player.getDeltaMovement().y, heading.z * entry);
     }
 
     private static void slide(LocalPlayer player) {
         boolean covered = !FlowLedge.canStand(player);
         double now = FlowRules.slide(config, fitness, entry, tick, covered);
-        // 滑着起跳就是原版的跳，水平速度接着带；掉出边沿、撞上东西也收。
+        if (!covered && fitness.slideJump() && sinceJumpPress <= FlowRules.BUFFER && sinceGround <= FlowRules.COYOTE) {
+            sinceJumpPress = LONG_AGO;
+            enter(player, Move.SLIDE_JUMP);
+            player.setSprinting(true);
+            launch = FlowRules.launch(config, fitness, now, entry);
+            player.setDeltaMovement(heading.x * launch, FlowRules.launchLift(config, fitness, player.onGround(),
+                    player.getDeltaMovement().y), heading.z * launch);
+            return;
+        }
+        // 做不出滑铲起跳时就是原版的跳，水平速度接着带；掉出边沿、撞上东西也收。
         boolean left = !player.onGround() && (player.getDeltaMovement().y > 0 || sinceGround > FlowRules.COYOTE);
         boolean stopped = tick > 1 && player.horizontalCollision;
         if (!covered && (left || stopped) || FlowRules.slideOver(config, fitness, now, tick, covered)) {

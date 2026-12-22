@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * 凡人连贯移动的试跑道：助跑 → 滑铲过一格高的洞 → 起跳过沟 → 跳起攀沿、翻上两格墙 → 跳下三格 → 接着跑。
+ * 凡人连贯移动的试跑道：助跑 → 滑铲过一格高的洞 → 滑铲起跳过沟 → 上墙跑、攀沿翻上四格墙 → 六格落差跳下前滚 → 接着跑。
  * 全程真按键；侧面第三人称、第一人称各跑一遍，每刻一帧存到 screenshots/flow-&lt;机位&gt;/，curve.tsv 记每刻的速度和在哪一段。
  */
 public final class QinggongFlowClientTest implements FabricClientGameTest {
@@ -31,17 +31,19 @@ public final class QinggongFlowClientTest implements FabricClientGameTest {
     private static final int LENGTH = 56;
     private static final int STRIP = 8;
     private static final int TUNNEL = 13;
-    private static final int TUNNEL_END = 15;
+    private static final int TUNNEL_END = 14;
     private static final int DITCH = 18;
     private static final int DITCH_END = 19;
     private static final int WALL = 27;
     private static final int WALL_END = 33;
-    private static final int WALL_HEIGHT = 2;
-    /** 高台另一边的地比起点低一格，合起来三格落差，不摔伤。 */
-    private static final int LOWER = 1;
+    private static final int WALL_HEIGHT = 4;
+    /** 高台另一边的地比起点低两格，合起来六格落差，不滚就摔伤。 */
+    private static final int LOWER = 2;
     private static final double FINISH = 50;
     private static final int LIMIT = 400;
     private static final double FASTEST = 0.49;
+    /** 换段那几刻水平速度至少剩上一刻的几成。 */
+    private static final double KEEPS = 0.7;
     private static final int SETTLE = 20;
     private static final double SIDE = 1.75;
     private static final double SIDE_HEIGHT = 0.9;
@@ -107,6 +109,9 @@ public final class QinggongFlowClientTest implements FabricClientGameTest {
         var input = context.getInput();
         double stalled = Double.MAX_VALUE;
         double fastest = 0;
+        double last = 0;
+        Move was = Move.NONE;
+        List<String> drops = new ArrayList<>();
         try {
             input.holdKey(GLFW.GLFW_KEY_W);
             input.holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
@@ -131,10 +136,17 @@ public final class QinggongFlowClientTest implements FabricClientGameTest {
                         now.z, speed, move));
                 // 跑起来以后，除了翻上那几刻（本来就朝上走），水平速度不该归零。
                 running |= speed > 0.25;
-                if (running && move != Move.LEDGE) {
+                if (running && move != Move.LEDGE && move != Move.WALL_UP) {
                     stalled = Math.min(stalled, speed);
                 }
                 fastest = Math.max(fastest, speed);
+                // 墙上本来就朝上走，不算；离地、着地是原版自己的摩擦，只看滑铲、起跳、前滚。
+                boolean flat = EnumSet.of(Move.SLIDE, Move.SLIDE_JUMP, Move.ROLL).contains(move);
+                if (flat && was != Move.LEDGE && speed < last * KEEPS) {
+                    drops.add(String.format(Locale.ROOT, "第 %d 刻 %s→%s %.3f→%.3f", tick, was, move, last, speed));
+                }
+                last = speed;
+                was = move;
                 before = now;
             }
             // kz 只数 screenshots 根目录下的图，收尾留一张。
@@ -153,14 +165,18 @@ public final class QinggongFlowClientTest implements FabricClientGameTest {
         }
         // 哪种接法都不许比 9.7 格/秒还猛。
         check(fastest <= FASTEST, name + " 有一刻冲到每 tick " + fastest + " 格");
+        check(drops.isEmpty(), name + " 换段掉速：" + drops);
         check(seen.containsAll(EnumSet.complementOf(EnumSet.of(Move.NONE))), name + " 有几段没走到：" + seen);
-        write(directory.resolve("slowest.txt"), List.of("除攀沿外最慢一刻 " + stalled));
+        write(directory.resolve("slowest.txt"), List.of("除上墙、攀沿外最慢一刻 " + stalled));
     }
 
     /** 自动驾驶：到哪儿按什么键，和人一样只按疾跑、潜行、跳。 */
     private void keys(net.fabricmc.fabric.api.client.gametest.v1.TestInput input, Vec3 at) {
-        boolean low = at.x > TUNNEL - 2 && at.x < TUNNEL_END - 1;
-        boolean jump = at.x > DITCH - 1.5 && at.x < DITCH + 1 || at.x > WALL - 2.4 && at.x < WALL + 0.5;
+        // 高台边跳下来，离低地两格以内才按潜行：着地前一瞬滚。
+        boolean landing = at.x > WALL_END + 1 && at.y < floor - LOWER + 2;
+        // 第二遍腿已经累了、滑得短：贴近洞口才滑，出洞就按跳，滑铲收之前还剩一两刻。
+        boolean low = at.x > TUNNEL - 0.9 && at.x < TUNNEL_END - 1 || landing && at.x < WALL_END + 6;
+        boolean jump = at.x > DITCH - 1.7 && at.x < DITCH + 1 || at.x > WALL - 2.4 && at.x < WALL + 0.5;
         hold(input, GLFW.GLFW_KEY_LEFT_SHIFT, low);
         hold(input, GLFW.GLFW_KEY_SPACE, jump);
     }

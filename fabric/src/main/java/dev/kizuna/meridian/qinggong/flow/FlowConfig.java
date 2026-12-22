@@ -8,10 +8,11 @@ import org.tomlj.Toml;
 import org.tomlj.TomlParseResult;
 
 /**
- * config/meridian-qinggong-flow.toml：凡人的连贯移动（滑铲、攀沿翻上）。速度单位格/tick，长度格，时间 tick。
+ * config/meridian-qinggong-flow.toml：凡人的连贯移动（滑铲、滑铲起跳、上墙跑、攀沿翻上、落地前滚）。速度单位格/tick，长度格，时间 tick。
  * 服务端读文件，进服时原文发给客户端，两端按同一份算；客户端自己的文件不管用。
  */
-public record FlowConfig(String text, Body body, Slide slide, Ledge ledge, double handoffPeak) {
+public record FlowConfig(String text, Body body, Slide slide, SlideJump slideJump, WallUp wallUp, Ledge ledge,
+                         Roll roll, double handoffPeak) {
     /** 身体素质：倍数上下限；此刻不到基准这么多就做不出。 */
     public record Body(double minimum, double maximum, double weakest) {
         public double clamp(double ratio) {
@@ -24,6 +25,27 @@ public record FlowConfig(String text, Body body, Slide slide, Ledge ledge, doubl
 
     /** 攀沿：够得着多高、每 tick 升多少、过沿往里走多快、沿至少高出起跳处多少才算、最多掉了多远还抓得住、体力。 */
     public record Ledge(double reach, double lift, double forward, double height, double fall, double stamina) { }
+
+    /** 滑铲起跳：离地那一刻往上多快、至少带着进滑铲前跑速的几倍、腾空每 tick 剩几成、体力。 */
+    public record SlideJump(double lift, double carry, double keep, double stamina) { }
+
+    /** 上墙跑：贴墙前至少多快、起初每 tick 升多少、逐 tick 少多少、最多几 tick、体力。 */
+    public record WallUp(double entry, double lift, double loss, int ticks, double stamina) { }
+
+    /** 落地前滚：至少掉了多高、滚几 tick、至少滚多快、少算几格摔落、体力。 */
+    public record Roll(double fall, int ticks, double speed, double forgives, double stamina) { }
+
+    /** 做这一段要多少体力（占总量的比例）。 */
+    public double stamina(Flow.Move move) {
+        return switch (move) {
+            case NONE -> 0;
+            case SLIDE -> slide.stamina();
+            case LEDGE -> ledge.stamina();
+            case SLIDE_JUMP -> slideJump.stamina();
+            case WALL_UP -> wallUp.stamina();
+            case ROLL -> roll.stamina();
+        };
+    }
 
     private static final String FILE = "meridian-qinggong-flow.toml";
     static final String DEFAULT_TEXT = """
@@ -46,6 +68,21 @@ public record FlowConfig(String text, Body body, Slide slide, Ledge ledge, doubl
             covered = 0.22
             stamina = 0.015
 
+            # 滑铲起跳：滑铲中按跳。腿的力量管多高，腿的爆发管多快；再弱也不低于原版的跳。
+            [slide_jump]
+            lift = 0.5
+            carry = 1.2
+            keep = 0.99
+            stamina = 0.02
+
+            # 上墙跑：疾跑着起跳、按住跳撞上高墙。腿的力量管跑多高；ticks 对着剪辑的长度。
+            [wall_up]
+            entry = 0.2
+            lift = 0.36
+            loss = 0.022
+            ticks = 12
+            stamina = 0.03
+
             # 攀沿翻上：跳起来够得着墙沿、朝墙走。臂的力量管翻得多快。
             [ledge]
             reach = 1.6
@@ -54,6 +91,14 @@ public record FlowConfig(String text, Body body, Slide slide, Ledge ledge, doubl
             height = 1.3
             fall = 3.0
             stamina = 0.03
+
+            # 落地前滚：从 fall 格以上掉下来，着地前一瞬按潜行。腿的力量和耐力管少算几格摔落；ticks 对着剪辑的长度。
+            [roll]
+            fall = 3.0
+            ticks = 8
+            speed = 0.3
+            forgives = 4.0
+            stamina = 0.02
             """;
 
     private static FlowConfig current;
@@ -91,10 +136,18 @@ public record FlowConfig(String text, Body body, Slide slide, Ledge ledge, doubl
         var ledge = new Ledge(positive(toml, "ledge.reach"), positive(toml, "ledge.lift"),
                 positive(toml, "ledge.forward"), positive(toml, "ledge.height"), positive(toml, "ledge.fall"),
                 positive(toml, "ledge.stamina"));
-        if (body.minimum > body.maximum || slide.boost < 1 || slide.keep >= 1 || slide.ticks < 1) {
-            throw new IllegalStateException("连贯移动配置：上下限倒置，或滑铲越滑越快");
+        var slideJump = new SlideJump(positive(toml, "slide_jump.lift"), positive(toml, "slide_jump.carry"),
+                positive(toml, "slide_jump.keep"), positive(toml, "slide_jump.stamina"));
+        var wallUp = new WallUp(positive(toml, "wall_up.entry"), positive(toml, "wall_up.lift"),
+                positive(toml, "wall_up.loss"), (int) Math.round(positive(toml, "wall_up.ticks")),
+                positive(toml, "wall_up.stamina"));
+        var roll = new Roll(positive(toml, "roll.fall"), (int) Math.round(positive(toml, "roll.ticks")),
+                positive(toml, "roll.speed"), positive(toml, "roll.forgives"), positive(toml, "roll.stamina"));
+        if (body.minimum > body.maximum || slide.boost < 1 || slide.keep >= 1 || slide.ticks < 1
+                || slideJump.carry < 1 || slideJump.keep > 1 || wallUp.ticks < 1 || roll.ticks < 1) {
+            throw new IllegalStateException("连贯移动配置：上下限倒置，或滑铲、起跳越走越快，或刻数不到 1");
         }
-        return new FlowConfig(text, body, slide, ledge, positive(toml, "handoff_peak"));
+        return new FlowConfig(text, body, slide, slideJump, wallUp, ledge, roll, positive(toml, "handoff_peak"));
     }
 
     private static double positive(TomlParseResult toml, String key) {

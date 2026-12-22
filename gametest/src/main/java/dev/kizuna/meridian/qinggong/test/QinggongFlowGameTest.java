@@ -139,8 +139,9 @@ public final class QinggongFlowGameTest {
 
         void accepted(Move move, String what) {
             double before = stamina();
+            long told = refusals(move);
             report(move);
-            context.assertTrue(Flow.of(player) == move && refusals(move) == 0, what + "，却没认");
+            context.assertTrue(Flow.of(player) == move && refusals(move) == told, what + "，却没认");
             context.assertTrue(stamina() < before, what + "，没扣体力");
         }
 
@@ -179,6 +180,66 @@ public final class QinggongFlowGameTest {
             scene.player.setOnGround(true);
             scene.drain();
             scene.refused(Move.SLIDE, "没有体力");
+        }
+        context.succeed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void slideJumpOnlyFollowsASlide(GameTestHelper context) {
+        try (var scene = new Scene(context).running()) {
+            scene.refused(Move.SLIDE_JUMP, "没在滑铲");
+            scene.accepted(Move.SLIDE, "疾跑中滑铲");
+            double before = scene.stamina();
+            scene.report(Move.SLIDE_JUMP);
+            context.assertTrue(Flow.of(scene.player) == Move.SLIDE_JUMP && scene.stamina() < before, "滑铲中起跳没认");
+            context.assertTrue(scene.player.getBbHeight() > 1, "跳起来还矮着");
+            scene.report(Move.NONE);
+            scene.accepted(Move.SLIDE, "落地再滑");
+            scene.drain();
+            scene.report(Move.SLIDE_JUMP);
+            context.assertTrue(Flow.of(scene.player) == Move.NONE, "没有体力也跳起来了");
+        }
+        context.succeed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void wallRunNeedsARunAndAWall(GameTestHelper context) {
+        try (var scene = new Scene(context).jumping(4, 0.8)) {
+            scene.refused(Move.WALL_UP, "没有助跑");
+            scene.player.setSprinting(true);
+            scene.accepted(Move.WALL_UP, "疾跑着跳上高墙");
+            scene.at(FLUSH_X, FLOOR + 1 + 2.8);
+            scene.accepted(Move.LEDGE, "跑到够得着沿的地方");
+            scene.report(Move.NONE);
+            scene.at(1.5, FLOOR + 1.8);
+            scene.refused(Move.WALL_UP, "谎报：身边没有墙");
+            scene.at(FLUSH_X, FLOOR + 1.8);
+            scene.drain();
+            scene.refused(Move.WALL_UP, "没有体力");
+        }
+        context.succeed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void rollSoftensOnlyARealFall(GameTestHelper context) {
+        try (var scene = new Scene(context)) {
+            var fall = scene.player.damageSources().fall();
+            double height = FlowConfig.get().roll().fall() + 2;
+            scene.at(1.5, FLOOR + 1.6);
+            scene.player.setOnGround(false);
+            scene.player.fallDistance = 1;
+            scene.refused(Move.ROLL, "只掉了一格");
+            // 再高头就进了测试场的顶盖。
+            scene.at(1.5, FLOOR + 4);
+            scene.player.fallDistance = height;
+            scene.refused(Move.ROLL, "离地还远就报");
+            scene.at(1.5, FLOOR + 1.6);
+            scene.player.fallDistance = height;
+            scene.accepted(Move.ROLL, "快着地时前滚");
+            context.assertTrue(scene.player.getBbHeight() < 1, "前滚时人没矮下来");
+            context.assertFalse(scene.player.causeFallDamage(height, 1, fall), "滚了还摔伤");
+            scene.report(Move.NONE);
+            context.assertTrue(scene.player.causeFallDamage(height, 1, fall), "没滚却没摔伤，这条测不出东西");
         }
         context.succeed();
     }
@@ -230,6 +291,8 @@ public final class QinggongFlowGameTest {
                 scene.player.setOnGround(false);
                 scene.player.fallDistance = 0;
                 scene.refused(Move.LEDGE, "背得太重");
+                scene.player.setSprinting(true);
+                scene.refused(Move.WALL_UP, "背得太重还上墙");
                 scene.running();
                 double before = scene.stamina();
                 double ratio = QinggongStamina.remainingRatio(scene.player).orElseThrow();
@@ -268,11 +331,20 @@ public final class QinggongFlowGameTest {
             injure(scene, QinggongConfig.get().legTag());
             scene.refused(Move.SLIDE, "腿伤得重");
             scene.jumping(2, 0.8);
+            scene.refused(Move.WALL_UP, "腿伤得重还上墙");
+            scene.at(1.5, FLOOR + 1.6);
+            scene.player.fallDistance = FlowConfig.get().roll().fall() + 1;
+            scene.refused(Move.ROLL, "腿伤得重还前滚");
+            scene.jumping(2, 0.8);
+            scene.player.fallDistance = 0;
             scene.accepted(Move.LEDGE, "只伤了腿，还翻得上去");
         }
         try (var scene = new Scene(context).jumping(2, 0.8)) {
             injure(scene, QinggongConfig.get().armTag());
             scene.refused(Move.LEDGE, "臂伤得重");
+            scene.player.setSprinting(true);
+            scene.accepted(Move.WALL_UP, "只伤了臂，还上得了墙");
+            scene.report(Move.NONE);
             scene.running();
             scene.accepted(Move.SLIDE, "只伤了臂，还滑得动");
         }
