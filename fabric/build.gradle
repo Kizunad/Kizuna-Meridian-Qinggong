@@ -7,6 +7,7 @@ dependencies {
     minecraft libs.minecraft
     implementation libs.fabric.loader
     implementation libs.fabric.api
+    compileOnly('dev.kizuna.meridian.sounds:kizuna-meridian-sounds') { transitive = false }
     // 身体读写走 Framework 的宿主协议，体力换算用 Human 的 HumanStamina；运行时由完整装配装入。
     compileOnly 'local.meridian:server'
     // 往原版战利品表加卷轴前判原版用 Framework 的 VanillaLootTables（meridian_framework 模组），组合时替换为源码工程。

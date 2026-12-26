@@ -1,12 +1,12 @@
 package dev.kizuna.meridian.qinggong;
 
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -91,7 +91,8 @@ public final class QinggongFootfalls {
         }
         level.sendParticles(ParticleTypes.SPLASH, player.getX(), y, player.getZ(), SPLASH_DROPS,
                 SPLASH_SPREAD, 0, SPLASH_SPREAD, 0);
-        level.playSound(null, player.getX(), y, player.getZ(), SoundEvents.PLAYER_SWIM, SoundSource.PLAYERS,
+        level.playSound(null, player.getX(), y, player.getZ(),
+                MeridianSounds.get("move.water.splash"), SoundSource.PLAYERS,
                 WATER_STEP_VOLUME, jitter(player, WATER_STEP_PITCH));
     }
 
